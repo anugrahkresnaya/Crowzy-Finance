@@ -100,7 +100,7 @@ class CategoryList extends _$CategoryList {
 List<CategoryModel> incomeCategories(Ref ref) {
   final categories = ref.watch(categoryListProvider).value ?? const [];
   return categories
-      .where((c) => c.type == TransactionType.income && !DefaultCategories.isTransferCategory(c.id))
+      .where((c) => c.type == TransactionType.income && !DefaultCategories.isSystemCategory(c.id))
       .toList();
 }
 
@@ -108,6 +108,6 @@ List<CategoryModel> incomeCategories(Ref ref) {
 List<CategoryModel> expenseCategories(Ref ref) {
   final categories = ref.watch(categoryListProvider).value ?? const [];
   return categories
-      .where((c) => c.type == TransactionType.expense && !DefaultCategories.isTransferCategory(c.id))
+      .where((c) => c.type == TransactionType.expense && !DefaultCategories.isSystemCategory(c.id))
       .toList();
 }

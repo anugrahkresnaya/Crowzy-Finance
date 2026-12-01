@@ -372,3 +372,56 @@ final class DailySpendingProvider
 }
 
 String _$dailySpendingHash() => r'1bf63efe228eb641215c0a4df75ef7ad67fee600';
+
+/// What the selected month's balance corrections add up to: money that left or
+/// arrived without a logged transaction. It is shown beside the report, never
+/// inside its totals.
+
+@ProviderFor(unexplainedForMonth)
+final unexplainedForMonthProvider = UnexplainedForMonthProvider._();
+
+/// What the selected month's balance corrections add up to: money that left or
+/// arrived without a logged transaction. It is shown beside the report, never
+/// inside its totals.
+
+final class UnexplainedForMonthProvider
+    extends $FunctionalProvider<double, double, double>
+    with $Provider<double> {
+  /// What the selected month's balance corrections add up to: money that left or
+  /// arrived without a logged transaction. It is shown beside the report, never
+  /// inside its totals.
+  UnexplainedForMonthProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'unexplainedForMonthProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$unexplainedForMonthHash();
+
+  @$internal
+  @override
+  $ProviderElement<double> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  double create(Ref ref) {
+    return unexplainedForMonth(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(double value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<double>(value),
+    );
+  }
+}
+
+String _$unexplainedForMonthHash() =>
+    r'8088dabac7b41b95e3aff88e816753b0a956e9f0';

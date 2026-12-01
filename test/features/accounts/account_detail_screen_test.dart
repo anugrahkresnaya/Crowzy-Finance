@@ -21,7 +21,11 @@ import '../../support/transfers.dart';
 
 final _now = DateTime.now();
 final _today = DateTime(_now.year, _now.month, _now.day, 12);
-final _yesterday = _today.subtract(const Duration(days: 1));
+// A day other than today that is still in this month, which is all the screen
+// lists. Yesterday falls in the previous month on the 1st, so take the 2nd then.
+final _yesterday = _today.day > 1
+    ? _today.subtract(const Duration(days: 1))
+    : _today.add(const Duration(days: 1));
 
 late List<AccountModel> _accounts;
 late List<TransactionModel> _transactions;
@@ -266,14 +270,15 @@ void main() {
       await pump(tester);
 
       expect(find.text('+14.700.000'), findsOneWidget);
-      expect(find.text('Transfers move money, so day totals leave them out.'), findsOneWidget);
+      expect(find.text('Transfers and balance corrections only move money, so day totals leave them out.'), findsOneWidget);
     });
 
     testWidgets('a day with only a transfer has no total', (tester) async {
       _transfers = [_transfer('t', _yesterday, 'bca', 'dana', note: 'Top up')];
       await pump(tester);
 
-      expect(find.text('YESTERDAY'), findsOneWidget);
+      // On the 1st the stand-in day is the 2nd, which has no "Yesterday" header.
+      if (_yesterday.isBefore(_today)) expect(find.text('YESTERDAY'), findsOneWidget);
       expect(find.text('+0'), findsNothing);
       expect(find.text('−0'), findsNothing);
     });
@@ -297,7 +302,7 @@ void main() {
     testWidgets('says when there is nothing, and when there are no transfers', (tester) async {
       await pump(tester);
       expect(find.text('No activity this month'), findsOneWidget);
-      expect(find.text('Transfers move money, so day totals leave them out.'), findsNothing);
+      expect(find.text('Transfers and balance corrections only move money, so day totals leave them out.'), findsNothing);
 
       await tester.tap(find.text('Transfers'));
       await tester.pumpAndSettle();
@@ -306,7 +311,8 @@ void main() {
 
     testWidgets('lists newest first', (tester) async {
       _transactions = [
-        _tx('old', _yesterday, 1000, accountId: 'bca', note: 'Earlier'),
+        // Hours apart on one day, so the order holds whatever day of the month it is.
+        _tx('old', _today.subtract(const Duration(hours: 3)), 1000, accountId: 'bca', note: 'Earlier'),
         _tx('new', _today, 1000, accountId: 'bca', note: 'Later'),
       ];
       await pump(tester);

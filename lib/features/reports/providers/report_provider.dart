@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../../data/models/transaction_type.dart';
+import '../../accounts/utils/corrections.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../transactions/providers/transaction_provider.dart';
 import '../repository/report_repository.dart';
@@ -66,4 +67,14 @@ List<CategoryBreakdownEntry> expenseBreakdown(Ref ref) {
 List<double> dailySpending(Ref ref) {
   final month = ref.watch(selectedReportMonthProvider);
   return dailyExpenses(ref.watch(monthTransactionsProvider), month);
+}
+
+/// What the selected month's balance corrections add up to: money that left or
+/// arrived without a logged transaction. It is shown beside the report, never
+/// inside its totals.
+@riverpod
+double unexplainedForMonth(Ref ref) {
+  final month = ref.watch(selectedReportMonthProvider);
+  final all = ref.watch(transactionListProvider).value ?? const [];
+  return correctionsInMonth(all, month);
 }

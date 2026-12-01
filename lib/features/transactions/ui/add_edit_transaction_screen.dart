@@ -17,6 +17,7 @@ import '../../../data/models/transaction_model.dart';
 import '../../../data/models/transaction_type.dart';
 import '../../accounts/providers/account_provider.dart';
 import '../../accounts/providers/balance_provider.dart';
+import '../../accounts/providers/reconcile_provider.dart';
 import '../../accounts/ui/widgets/account_picker_sheet.dart';
 import '../../ai_analyzer/ui/ai_analyzer_screen.dart';
 import '../../categories/providers/category_provider.dart';
@@ -29,6 +30,7 @@ class AddEditTransactionScreen extends ConsumerStatefulWidget {
     this.transaction,
     this.initialType = TransactionType.expense,
     this.initialAccountId,
+    this.settleCorrectionId,
   });
 
   final TransactionModel? transaction;
@@ -38,6 +40,10 @@ class AddEditTransactionScreen extends ConsumerStatefulWidget {
 
   /// The account chosen when adding a new transaction, e.g. from that account's page.
   final String? initialAccountId;
+
+  /// A balance correction this new transaction explains part of. Once it is
+  /// saved the correction shrinks by the same amount, so the balance stays put.
+  final String? settleCorrectionId;
 
   @override
   ConsumerState<AddEditTransactionScreen> createState() =>
@@ -107,6 +113,15 @@ class _AddEditTransactionScreenState
         note: note.isEmpty ? null : note,
         accountId: _accountId,
       );
+      final settle = widget.settleCorrectionId;
+      if (settle != null) {
+        await ref.read(reconcileActionsProvider).settle(
+          correctionId: settle,
+          addedType: _type,
+          addedAmount: amount,
+          addedAccountId: _accountId,
+        );
+      }
     } else {
       await notifier.updateTransaction(
         existing.copyWith(

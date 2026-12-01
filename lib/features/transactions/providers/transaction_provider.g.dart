@@ -320,13 +320,15 @@ final class LastUsedCategoryIdFamily extends $Family
 }
 
 /// Transactions that are spending or earning, which leaves out the two legs
-/// of every transfer. Reports, budgets, summaries and the AI read this.
+/// of every transfer and every balance correction. Reports, budgets,
+/// summaries and the AI read this.
 
 @ProviderFor(spendingTransactions)
 final spendingTransactionsProvider = SpendingTransactionsProvider._();
 
 /// Transactions that are spending or earning, which leaves out the two legs
-/// of every transfer. Reports, budgets, summaries and the AI read this.
+/// of every transfer and every balance correction. Reports, budgets,
+/// summaries and the AI read this.
 
 final class SpendingTransactionsProvider
     extends
@@ -337,7 +339,8 @@ final class SpendingTransactionsProvider
         >
     with $Provider<List<TransactionModel>> {
   /// Transactions that are spending or earning, which leaves out the two legs
-  /// of every transfer. Reports, budgets, summaries and the AI read this.
+  /// of every transfer and every balance correction. Reports, budgets,
+  /// summaries and the AI read this.
   SpendingTransactionsProvider._()
     : super(
         from: null,
@@ -373,7 +376,7 @@ final class SpendingTransactionsProvider
 }
 
 String _$spendingTransactionsHash() =>
-    r'48713c497dc33fc7355aa274ed93e7828fd0c47f';
+    r'8d2b5d823fbd6742579f21202b95723fb6e51d3c';
 
 /// Everything held across all accounts: initial balances plus every
 /// transaction. A transfer's legs cancel, so it leaves this unchanged (its fee

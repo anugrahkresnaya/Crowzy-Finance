@@ -18,6 +18,7 @@ class IconMapper {
     'category': Icons.category,
     'payments': Icons.payments,
     'swap_horiz': Icons.swap_horiz,
+    'check': Icons.check,
     'savings': Icons.savings,
     'home': Icons.home,
     'flight': Icons.flight,

@@ -274,7 +274,11 @@ void main() {
   });
 
   group('transfers', () {
-    final yesterday = today.subtract(const Duration(days: 1));
+    // A day other than today that is still in this month, which is all the list
+    // shows. Yesterday falls in the previous month on the 1st, so take the 2nd then.
+    final yesterday = today.day > 1
+        ? today.subtract(const Duration(days: 1))
+        : today.add(const Duration(days: 1));
 
     testWidgets('appear in the day with their own look, route and brass amount', (tester) async {
       await pump(
@@ -305,7 +309,8 @@ void main() {
     testWidgets('a day with only a transfer has no total', (tester) async {
       await pump(tester, const [], transfers: [transfer('t', yesterday, note: 'Top up')]);
 
-      expect(find.text('YESTERDAY'), findsOneWidget);
+      // On the 1st the stand-in day is the 2nd, which has no "Yesterday" header.
+      if (yesterday.isBefore(today)) expect(find.text('YESTERDAY'), findsOneWidget);
       expect(find.text('+0'), findsNothing);
       expect(find.text('−0'), findsNothing);
     });

@@ -19,6 +19,7 @@ import '../../transactions/ui/widgets/activity_row.dart';
 import '../../transactions/utils/activity_feed.dart';
 import '../providers/account_provider.dart';
 import '../providers/balance_provider.dart';
+import 'widgets/reconcile_sheet.dart';
 import '../providers/transfer_provider.dart';
 import '../utils/account_balance.dart';
 import '../utils/account_feed.dart';
@@ -133,7 +134,28 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('BALANCE', style: AppText.eyebrow(context)),
+                Row(
+                  children: [
+                    Expanded(child: Text('BALANCE', style: AppText.eyebrow(context))),
+                    if (account != null)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 32),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                          side: const BorderSide(color: AppColors.heroBorder),
+                          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                        onPressed: () => showReconcileSheet(
+                          context,
+                          account: account,
+                          shownBalance: balance,
+                        ),
+                        icon: const Icon(Icons.check_rounded, size: 14),
+                        label: const Text('Check balance'),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 BalanceAmount(balance: balance, size: 44),
                 if (account != null) ...[
@@ -232,7 +254,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(2, 12, 2, 0),
               child: Text(
-                'Transfers move money, so day totals leave them out.',
+                'Transfers and balance corrections only move money, so day totals leave them out.',
                 style: textTheme.bodySmall?.copyWith(
                   color: AppColors.textFaint,
                   height: 1.5,

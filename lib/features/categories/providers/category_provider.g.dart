@@ -202,7 +202,7 @@ final class IncomeCategoriesProvider
   }
 }
 
-String _$incomeCategoriesHash() => r'd70f69d33c8300c39e2f4ccc80b3c3e9e3c71f0a';
+String _$incomeCategoriesHash() => r'dd354953011cb83b5ff29c0ecaf5e7052781ffdb';
 
 @ProviderFor(expenseCategories)
 final expenseCategoriesProvider = ExpenseCategoriesProvider._();
@@ -249,4 +249,4 @@ final class ExpenseCategoriesProvider
   }
 }
 
-String _$expenseCategoriesHash() => r'ffd9dbe7c5eadbbc041e8389d7257a133a2e36e9';
+String _$expenseCategoriesHash() => r'3f6a707522ad736cfad9d2664db4d62499c8052b';

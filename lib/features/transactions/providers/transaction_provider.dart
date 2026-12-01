@@ -6,6 +6,7 @@ import '../../../core/constants/hive_constants.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../../data/models/transaction_type.dart';
 import '../../accounts/providers/account_provider.dart';
+import '../../accounts/utils/corrections.dart';
 import '../../accounts/utils/transfers.dart';
 import '../../accounts/utils/account_balance.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -111,11 +112,12 @@ String? lastUsedCategoryId(Ref ref, TransactionType type) {
 }
 
 /// Transactions that are spending or earning, which leaves out the two legs
-/// of every transfer. Reports, budgets, summaries and the AI read this.
+/// of every transfer and every balance correction. Reports, budgets,
+/// summaries and the AI read this.
 @riverpod
 List<TransactionModel> spendingTransactions(Ref ref) {
   final transactions = ref.watch(transactionListProvider).value ?? const [];
-  return transactions.where((t) => !isTransferLeg(t)).toList();
+  return transactions.where((t) => !isTransferLeg(t) && !isCorrection(t)).toList();
 }
 
 /// Everything held across all accounts: initial balances plus every
