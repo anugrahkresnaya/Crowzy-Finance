@@ -266,7 +266,7 @@ void main() {
       await pump(tester);
 
       expect(find.text('+14.700.000'), findsOneWidget);
-      expect(find.text('Transfers move money, so day totals leave them out.'), findsOneWidget);
+      expect(find.text('Transfers and balance corrections only move money, so day totals leave them out.'), findsOneWidget);
     });
 
     testWidgets('a day with only a transfer has no total', (tester) async {
@@ -297,7 +297,7 @@ void main() {
     testWidgets('says when there is nothing, and when there are no transfers', (tester) async {
       await pump(tester);
       expect(find.text('No activity this month'), findsOneWidget);
-      expect(find.text('Transfers move money, so day totals leave them out.'), findsNothing);
+      expect(find.text('Transfers and balance corrections only move money, so day totals leave them out.'), findsNothing);
 
       await tester.tap(find.text('Transfers'));
       await tester.pumpAndSettle();

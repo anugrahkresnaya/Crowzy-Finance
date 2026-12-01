@@ -1,4 +1,6 @@
+import 'package:crowzy_finance/core/theme/app_colors.dart';
 import 'package:crowzy_finance/data/models/category_model.dart';
+import 'package:crowzy_finance/features/accounts/utils/corrections.dart';
 import 'package:crowzy_finance/data/models/transaction_model.dart';
 import 'package:crowzy_finance/data/models/transaction_type.dart';
 import 'package:crowzy_finance/features/transactions/ui/widgets/transaction_tile.dart';
@@ -142,5 +144,27 @@ void main() {
     );
 
     expect(find.text('Today · Food · Cash'), findsOneWidget);
+  });
+
+  testWidgets('a correction reads as one, in a neutral colour, whatever its note says', (tester) async {
+    final correction = tx(note: 'Matched the bank app').copyWith(
+      categoryId: correctionCategoryFor(TransactionType.expense),
+    );
+
+    await pump(
+      tester,
+      TransactionTile(
+        transaction: correction,
+        category: null,
+        accountLabel: 'BCA',
+      ),
+    );
+
+    expect(find.text('Balance correction'), findsOneWidget);
+    expect(find.text('Today · BCA · Check balance'), findsOneWidget);
+    expect(find.text('Matched the bank app'), findsNothing);
+    expect(find.text('Uncategorized'), findsNothing);
+    final amount = tester.widget<Text>(find.text('−25.000'));
+    expect(amount.style?.color, isNot(AppColors.expense));
   });
 }
