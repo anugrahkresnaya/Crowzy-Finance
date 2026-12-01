@@ -4,10 +4,11 @@ import '../../../core/utils/date_formatter.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../../data/models/transaction_type.dart';
 import '../../../data/models/transfer.dart';
+import '../../accounts/utils/corrections.dart';
 
 /// One line of the Activity list: a transaction, or a transfer between
-/// accounts. A transfer is not income or expense, so it never counts towards a
-/// day's total.
+/// accounts. A transfer is not income or expense, and neither is a balance
+/// correction, so neither counts towards a day's total.
 sealed class ActivityEntry {
   const ActivityEntry();
 
@@ -146,12 +147,13 @@ class ActivityDay {
   final DateTime day;
   final List<ActivityEntry> entries;
 
-  /// Income minus expenses for the day. Transfers are left out.
+  /// Income minus expenses for the day. Transfers and balance corrections are
+  /// left out.
   final double net;
 
   /// Whether anything that counts as money in or out happened that day. A day
   /// with only transfers has no total to show.
-  bool get hasTotal => entries.any((e) => e is TransactionEntry);
+  bool get hasTotal => entries.any(_counts);
 }
 
 /// Groups consecutive entries that share a calendar day, keeping the order
@@ -175,8 +177,8 @@ List<ActivityDay> groupActivityByDay(List<ActivityEntry> entries) {
       net = 0;
     }
     items.add(entry);
-    if (entry is TransactionEntry) {
-      net += entry.transaction.type == TransactionType.income
+    if (_counts(entry)) {
+      net += (entry as TransactionEntry).transaction.type == TransactionType.income
           ? entry.amount
           : -entry.amount;
     }
@@ -185,3 +187,7 @@ List<ActivityDay> groupActivityByDay(List<ActivityEntry> entries) {
 
   return days;
 }
+
+/// Whether an entry is money in or out that a day's total should include.
+bool _counts(ActivityEntry entry) =>
+    entry is TransactionEntry && !isCorrection(entry.transaction);

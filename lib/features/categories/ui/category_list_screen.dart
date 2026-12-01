@@ -107,7 +107,7 @@ class _CategoryListScreenState extends ConsumerState<CategoryListScreen> {
               data: (all) {
                 // Biggest first, so the categories that matter most lead.
                 final categories = all
-                    .where((c) => c.type == _type && !DefaultCategories.isTransferCategory(c.id))
+                    .where((c) => c.type == _type && !DefaultCategories.isSystemCategory(c.id))
                     .toList()
                   ..sort((a, b) {
                     final byAmount = (totals[b.id] ?? 0).compareTo(totals[a.id] ?? 0);

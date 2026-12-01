@@ -16,6 +16,19 @@ class DefaultCategories {
 
   static bool isTransferCategory(String id) => id == transferInId || id == transferOutId;
 
+  /// The two global categories that tag a balance correction (the entry that
+  /// closes the gap when an account's real balance differs from the app's): an
+  /// income when the real balance is higher, an expense when it is lower. Like
+  /// the transfer categories they match server rows and are never offered as an
+  /// ordinary category.
+  static const correctionInId = '00000000-0000-4000-8000-000000000015';
+  static const correctionOutId = '00000000-0000-4000-8000-000000000016';
+
+  static bool isCorrectionCategory(String id) => id == correctionInId || id == correctionOutId;
+
+  /// Categories only the app itself files things under.
+  static bool isSystemCategory(String id) => isTransferCategory(id) || isCorrectionCategory(id);
+
   static const _defaults = <(String id, String name, String icon, TransactionType type)>[
     ('00000000-0000-4000-8000-000000000001', 'Salary', 'work', TransactionType.income),
     ('00000000-0000-4000-8000-000000000002', 'Business', 'store', TransactionType.income),
@@ -31,6 +44,8 @@ class DefaultCategories {
     ('00000000-0000-4000-8000-000000000012', 'Other Expense', 'category', TransactionType.expense),
     (transferInId, 'Transfer In', 'swap_horiz', TransactionType.income),
     (transferOutId, 'Transfer Out', 'swap_horiz', TransactionType.expense),
+    (correctionInId, 'Balance correction', 'check', TransactionType.income),
+    (correctionOutId, 'Balance correction', 'check', TransactionType.expense),
   ];
 
   /// The defaults whose ids are not in [existingIds], so a default added in a
