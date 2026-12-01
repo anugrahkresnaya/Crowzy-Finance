@@ -4,6 +4,7 @@ import 'package:crowzy_finance/data/models/category_model.dart';
 import 'package:crowzy_finance/data/models/transaction_model.dart';
 import 'package:crowzy_finance/data/models/transaction_type.dart';
 import 'package:crowzy_finance/features/accounts/providers/account_provider.dart';
+import 'package:crowzy_finance/features/accounts/utils/corrections.dart';
 import 'package:crowzy_finance/features/categories/providers/category_provider.dart';
 import 'package:crowzy_finance/features/reports/providers/report_provider.dart';
 import 'package:crowzy_finance/features/reports/ui/monthly_report_screen.dart';
@@ -27,6 +28,8 @@ class _NoAccounts extends AccountList {
   Future<List<AccountModel>> build() async => const [];
 }
 
+bool _withCorrections = false;
+
 class _FakeTransactions extends TransactionList {
   @override
   Future<List<TransactionModel>> build() async => [
@@ -35,6 +38,11 @@ class _FakeTransactions extends TransactionList {
         _tx('groceries', DateTime(2020, 5, 5), 184500, 'food', note: 'Groceries'),
         _tx('ride', DateTime(2020, 5, 5), 52000, 'transport'),
         _tx('april', DateTime(2020, 4, 10), 4000000, 'housing'),
+        if (_withCorrections) ...[
+          _tx('fix', DateTime(2020, 5, 8), 100000, correctionCategoryFor(TransactionType.expense)),
+          _tx('fix2', DateTime(2020, 5, 9), 75000, correctionCategoryFor(TransactionType.income),
+              income: true),
+        ],
       ];
 }
 
@@ -84,6 +92,7 @@ Future<void> settle(WidgetTester tester) async {
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  setUp(() => _withCorrections = false);
 
   Future<void> pump(WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 1800));
@@ -145,6 +154,28 @@ void main() {
     await settle(tester);
 
     expect(find.text('1 transaction · average Rp 184.500'), findsOneWidget);
+  });
+
+  testWidgets('shows balance corrections apart as unexplained, never in the totals', (tester) async {
+    _withCorrections = true;
+    await pump(tester);
+
+    // −100.000 and +75.000 net to −25.000, shown beside the report.
+    expect(find.text('UNEXPLAINED'), findsOneWidget);
+    expect(find.text('−25.000'), findsOneWidget);
+    expect(find.textContaining('Not in the totals above'), findsOneWidget);
+
+    // The month's figures are the same as without the corrections.
+    expect(find.text('3.736.500'), findsWidgets);
+    expect(find.text('VERSUS APRIL'), findsOneWidget);
+    expect(find.text('−7%'), findsOneWidget);
+    expect(find.text('Balance correction'), findsNothing, reason: 'not a spending category');
+  });
+
+  testWidgets('has no unexplained line when the month has no corrections', (tester) async {
+    await pump(tester);
+
+    expect(find.text('UNEXPLAINED'), findsNothing);
   });
 
   testWidgets('compares expenses with the previous month', (tester) async {

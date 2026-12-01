@@ -198,6 +198,7 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
     final summary = ref.watch(monthSummaryProvider);
     final previous = ref.watch(previousMonthSummaryProvider);
     final repository = ref.watch(reportRepositoryProvider);
+    final unexplained = ref.watch(unexplainedForMonthProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,6 +224,10 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
           Text('INCOME BY CATEGORY', style: AppText.eyebrow(context)),
           const SizedBox(height: 4),
           CategoryBreakdownList(entries: incomeBreakdown),
+        ],
+        if (unexplained != 0) ...[
+          const SizedBox(height: 14),
+          _UnexplainedCard(amount: unexplained),
         ],
         if (previous.totalExpense > 0) ...[
           const SizedBox(height: 16),
@@ -285,4 +290,75 @@ class _Panel extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// Balance corrections for the month, kept apart from the totals above: money
+/// that moved without a logged transaction.
+class _UnexplainedCard extends StatelessWidget {
+  const _UnexplainedCard({required this.amount});
+
+  final double amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return CustomPaint(
+      foregroundPainter: const _DashedBorderPainter(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('UNEXPLAINED', style: AppText.eyebrow(context)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Balance corrections. Money that left or arrived without a logged '
+                    'transaction. Not in the totals above.',
+                    style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted, height: 1.45),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              CurrencyFormatter.signed(amount.abs(), income: amount > 0),
+              style: AppText.amount(context, size: 24, color: AppColors.textLabel),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.textFaint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18)));
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        canvas.drawPath(metric.extractPath(distance, distance + 4), paint);
+        distance += 8;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
