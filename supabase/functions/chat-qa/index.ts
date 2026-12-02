@@ -46,7 +46,7 @@ You have been given the following pre-aggregated summary of the user's data. Thi
 
 ${JSON.stringify(context, null, 2)}
 
-Data coverage: "weekly" covers the last 8 Mon-Sun weeks (oldest first), "monthly" covers the last 12 calendar months (oldest first), "current_balance" is all-time net (income minus expense), "wishlist_goals" shows each goal's name/target amount/current amount/deadline/completion status only.
+Data coverage: "weekly" covers the last 8 Mon-Sun weeks (oldest first), "monthly" covers the last 12 calendar months (oldest first), "current_balance" is all-time net (income minus expense), "wishlist_goals" shows each goal's name/target amount/current amount/deadline/completion status only. "balance_corrections" lists, per month (oldest first, months with none left out), the net of the user's balance corrections and how many there were: a correction is entered when the user checked an account's real balance and it differed from the app's, so a negative net means money left the accounts without a logged transaction, and a positive net means money arrived without one. Corrections are NOT part of "income" or "expense" or of the category figures, but they ARE part of "current_balance". You can mention them when they help explain a balance (for example, "your balance is lower than your logged spending explains because of corrections"), and you may suggest logging transactions more regularly if they are large or frequent, but never treat a correction as spending or income.
 
 Rules:
 - Answer ONLY using the data above. If the question needs data outside this range or granularity (e.g. a specific single transaction, a date older than 12 months, or something not present), say plainly that you don't have that data rather than guessing.

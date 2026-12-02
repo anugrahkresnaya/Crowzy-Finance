@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../data/models/ai_correction_intent.dart';
 import '../../../data/models/chat_message.dart';
 import '../../../data/models/transaction_model.dart';
+import '../../accounts/utils/corrections.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../transactions/providers/transaction_provider.dart';
 import '../../wishlist/providers/wishlist_provider.dart';
@@ -29,11 +30,13 @@ Map<String, dynamic> chatContext(Ref ref) {
   final categories = ref.watch(categoryListProvider).value ?? const [];
   final wishlists = ref.watch(wishlistListProvider).value ?? const [];
   final balance = ref.watch(allTimeBalanceProvider);
+  final everything = ref.watch(transactionListProvider).value ?? const [];
   return buildChatContext(
     transactions: transactions,
     categories: categories,
     wishlists: wishlists,
     allTimeBalance: balance,
+    corrections: everything.where(isCorrection).toList(),
   );
 }
 
