@@ -1,6 +1,8 @@
 // Classifies a chat message as either a plain question or a request to
 // correct an existing transaction, and if it's a correction, extracts
-// structured filter hints for finding it. Never receives or returns any
+// structured filter hints for finding it. For a plain question it also says
+// whether it asks for facts about the user's records or for advice on a
+// decision, which decides which model answers it. Never receives or returns any
 // transaction data — matching happens entirely client-side in Dart — and
 // never writes to the database.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -19,6 +21,12 @@ const TOOL_SCHEMA = {
     type: "object",
     required: ["is_correction", "confidence"],
     properties: {
+      question_kind: {
+        type: "string",
+        enum: ["facts", "advice"],
+        description:
+          "For a message that is not a correction: 'advice' if the user asks what they should do with their money (whether to buy or afford something, how to split or save income, whether a goal is realistic, how much they can spend), 'facts' if they ask what happened or what the numbers are (totals, comparisons, trends, balances). Use 'facts' when unsure.",
+      },
       is_correction: {
         type: "boolean",
         description: "True only if the user is reporting a mistake in an existing transaction.",
@@ -70,6 +78,8 @@ Examples of correction requests: "my coffee transaction should be 500k not 50k",
 Examples of NOT corrections: plain questions about spending/income/goals ("how much did I spend on food last week?"), requests to add a brand-new transaction ("spent 50k on coffee today"), general chat. Set is_correction to false for these, and for anything ambiguous — when unsure, prefer false, since a wrong positive here is more disruptive than a wrong negative.
 
 When is_correction is true, extract only what the user explicitly stated as hints for finding and updating the transaction — normalize shorthand amounts ("50k" -> 50000, "1.5jt"/"1.5 juta" -> 1500000, "10rb" -> 10000). Never guess a value that wasn't stated; leave it null instead. Do not invent a target_description or category_hint if the message doesn't give one.
+
+For messages that are not corrections, also set question_kind. "advice" is a decision about the user's own money: "can I afford a 3 million phone?", "should I buy this?", "how should I split my salary?", "am I saving enough for my goals?", "how much can I spend this week?". "facts" is everything descriptive: "how much did I spend on food last week?", "how does this month compare to last month?", "what is my balance?". When in doubt, use "facts".
 
 Always call the ${TOOL_NAME} tool with your best-effort structured result.`;
 }
@@ -159,6 +169,7 @@ Deno.serve(async (req) => {
         new_date: input.new_date ?? null,
         new_note: input.new_note ?? null,
         confidence: input.confidence ?? "medium",
+        question_kind: input.question_kind === "advice" ? "advice" : "facts",
       },
     });
   } catch (error) {
