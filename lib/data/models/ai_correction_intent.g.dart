@@ -22,6 +22,13 @@ _AiCorrectionIntent _$AiCorrectionIntentFromJson(Map<String, dynamic> json) =>
           : DateTime.parse(json['new_date'] as String),
       newNote: json['new_note'] as String?,
       confidence: $enumDecode(_$AiConfidenceEnumMap, json['confidence']),
+      questionKind:
+          $enumDecodeNullable(
+            _$AiQuestionKindEnumMap,
+            json['question_kind'],
+            unknownValue: AiQuestionKind.facts,
+          ) ??
+          AiQuestionKind.facts,
     );
 
 Map<String, dynamic> _$AiCorrectionIntentToJson(_AiCorrectionIntent instance) =>
@@ -36,10 +43,16 @@ Map<String, dynamic> _$AiCorrectionIntentToJson(_AiCorrectionIntent instance) =>
       'new_date': instance.newDate?.toIso8601String(),
       'new_note': instance.newNote,
       'confidence': _$AiConfidenceEnumMap[instance.confidence]!,
+      'question_kind': _$AiQuestionKindEnumMap[instance.questionKind]!,
     };
 
 const _$AiConfidenceEnumMap = {
   AiConfidence.high: 'high',
   AiConfidence.medium: 'medium',
   AiConfidence.low: 'low',
+};
+
+const _$AiQuestionKindEnumMap = {
+  AiQuestionKind.facts: 'facts',
+  AiQuestionKind.advice: 'advice',
 };

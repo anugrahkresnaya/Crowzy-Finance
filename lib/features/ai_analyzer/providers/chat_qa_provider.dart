@@ -1,14 +1,23 @@
+import 'dart:convert';
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../data/models/ai_correction_intent.dart';
 import '../../../data/models/chat_message.dart';
+import '../../../data/models/chat_reply.dart';
 import '../../../data/models/transaction_model.dart';
+import '../../accounts/providers/account_provider.dart';
+import '../../accounts/providers/balance_provider.dart';
 import '../../accounts/utils/corrections.dart';
+import '../../budgets/providers/budget_provider.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../transactions/providers/transaction_provider.dart';
 import '../../wishlist/providers/wishlist_provider.dart';
+import '../repository/ai_analyzer_repository.dart';
+import '../utils/advisor_snapshot_builder.dart';
+import '../utils/advisor_tools.dart';
 import '../utils/chat_context_builder.dart';
 import '../utils/transaction_matcher.dart';
 import 'ai_analyzer_provider.dart';
@@ -21,6 +30,10 @@ abstract class ChatQaState with _$ChatQaState {
   const factory ChatQaState({
     @Default([]) List<ChatMessage> messages,
     @Default(false) bool isLoading,
+
+    /// What the assistant is doing while it works, when it is more than thinking
+    /// (for example looking something up in the user's records).
+    String? status,
   }) = _ChatQaState;
 }
 
@@ -31,19 +44,32 @@ Map<String, dynamic> chatContext(Ref ref) {
   final wishlists = ref.watch(wishlistListProvider).value ?? const [];
   final balance = ref.watch(allTimeBalanceProvider);
   final everything = ref.watch(transactionListProvider).value ?? const [];
-  return buildChatContext(
-    transactions: transactions,
-    categories: categories,
-    wishlists: wishlists,
-    allTimeBalance: balance,
-    corrections: everything.where(isCorrection).toList(),
-  );
+  final corrections = everything.where(isCorrection).toList();
+  return {
+    ...buildChatContext(
+      transactions: transactions,
+      categories: categories,
+      wishlists: wishlists,
+      allTimeBalance: balance,
+      corrections: corrections,
+    ),
+    'advisor': buildAdvisorSnapshot(
+      accounts: ref.watch(accountListProvider).value ?? const [],
+      balances: ref.watch(accountBalanceMapProvider),
+      totalBalance: balance,
+      spending: transactions,
+      corrections: corrections,
+      categories: categories,
+      categoryLimits: ref.watch(categoryLimitsProvider),
+      wishlists: wishlists,
+    ),
+  };
 }
 
 sealed class CorrectionOutcome {
   const CorrectionOutcome();
 
-  const factory CorrectionOutcome.notCorrection() = CorrectionNotCorrection;
+  const factory CorrectionOutcome.notCorrection({AiQuestionKind kind}) = CorrectionNotCorrection;
   const factory CorrectionOutcome.noMatch() = CorrectionNoMatch;
   const factory CorrectionOutcome.single(TransactionModel transaction, AiCorrectionIntent intent) =
       CorrectionSingle;
@@ -52,7 +78,10 @@ sealed class CorrectionOutcome {
 }
 
 class CorrectionNotCorrection extends CorrectionOutcome {
-  const CorrectionNotCorrection();
+  const CorrectionNotCorrection({this.kind = AiQuestionKind.facts});
+
+  /// What the question asks for, which decides how it is answered.
+  final AiQuestionKind kind;
 }
 
 class CorrectionNoMatch extends CorrectionOutcome {
@@ -89,21 +118,68 @@ class ChatQa extends _$ChatQa {
     state = state.copyWith(messages: [...state.messages, message]);
   }
 
-  Future<void> answerQuestion() async {
+  /// How many times the model may ask for lookups before it has to answer.
+  static const maxToolRounds = 3;
+
+  /// Answers the last question. The model may first ask for lookups it needs
+  /// (totals for a range, one category over time); they are answered here, on
+  /// the device, from aggregates only, and the exchange stays out of the chat.
+  Future<void> answerQuestion({AiQuestionKind kind = AiQuestionKind.facts}) async {
     if (state.isLoading) return;
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, status: null);
     try {
+      final repository = ref.read(aiAnalyzerRepositoryProvider);
       final context = ref.read(chatContextProvider);
-      final answer = await ref.read(aiAnalyzerRepositoryProvider).askQuestion(
-            history: state.messages,
-            context: context,
-          );
-      state = state.copyWith(isLoading: false);
-      appendAssistantMessage(answer);
+      final tools = AdvisorTools(
+        spending: ref.read(spendingTransactionsProvider),
+        categories: ref.read(categoryListProvider).value ?? const [],
+      );
+
+      final toolTurns = <Map<String, dynamic>>[];
+      for (var round = 0; round <= maxToolRounds; round++) {
+        final reply = await repository.askQuestion(
+          history: state.messages,
+          context: context,
+          kind: kind,
+          toolTurns: toolTurns,
+          finalRound: round == maxToolRounds,
+        );
+
+        switch (reply) {
+          case ChatAnswer(:final text):
+            appendAssistantMessage(text);
+            return;
+          case ChatToolRequest(:final calls, :final assistantContent):
+            // After the last round the model has to answer in words.
+            if (round == maxToolRounds) throw const AiParseException('Could not answer that.');
+            state = state.copyWith(status: 'Checking your records…');
+            toolTurns
+              ..add({'role': 'assistant', 'content': assistantContent})
+              ..add({
+                'role': 'user',
+                'content': [
+                  for (final call in calls)
+                    {
+                      'type': 'tool_result',
+                      'tool_use_id': call.id,
+                      'content': _toolResult(tools, call),
+                    },
+                ],
+              });
+        }
+      }
     } catch (e) {
-      state = state.copyWith(isLoading: false);
       appendAssistantMessage('$e', isError: true);
+    } finally {
+      state = state.copyWith(isLoading: false, status: null);
     }
+  }
+
+  /// The answer to one lookup, as the text the model reads. Capped, so a
+  /// lookup can never send back more than the function accepts.
+  static String _toolResult(AdvisorTools tools, AiToolCall call) {
+    final text = jsonEncode(tools.run(call.name, call.input));
+    return text.length <= 8000 ? text : jsonEncode({'error': 'That result is too large; ask for a shorter range.'});
   }
 
   Future<CorrectionOutcome> classifyAndMatch(String text) async {
@@ -117,7 +193,7 @@ class ChatQa extends _$ChatQa {
         // Fall back to the plain-question path if intent classification fails.
         return const CorrectionOutcome.notCorrection();
       }
-      if (!intent.isCorrection) return const CorrectionOutcome.notCorrection();
+      if (!intent.isCorrection) return CorrectionOutcome.notCorrection(kind: intent.questionKind);
 
       // The legs of a transfer are not something a correction can mean.
       final transactions = ref.read(spendingTransactionsProvider);

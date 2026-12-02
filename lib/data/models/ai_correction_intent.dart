@@ -5,6 +5,10 @@ import 'ai_transaction_suggestion.dart';
 part 'ai_correction_intent.freezed.dart';
 part 'ai_correction_intent.g.dart';
 
+/// What a chat message that is not a correction is asking for: what happened
+/// (`facts`) or what the user should do with their money (`advice`).
+enum AiQuestionKind { facts, advice }
+
 /// Ephemeral, non-persisted result of classifying+extracting a correction
 /// request via the `parse-correction` Edge Function. Contains only filter
 /// hints for client-side transaction matching (see transaction_matcher.dart)
@@ -23,6 +27,9 @@ abstract class AiCorrectionIntent with _$AiCorrectionIntent {
     @JsonKey(name: 'new_date') DateTime? newDate,
     @JsonKey(name: 'new_note') String? newNote,
     required AiConfidence confidence,
+    @JsonKey(name: 'question_kind', unknownEnumValue: AiQuestionKind.facts)
+    @Default(AiQuestionKind.facts)
+    AiQuestionKind questionKind,
   }) = _AiCorrectionIntent;
 
   factory AiCorrectionIntent.fromJson(Map<String, dynamic> json) =>

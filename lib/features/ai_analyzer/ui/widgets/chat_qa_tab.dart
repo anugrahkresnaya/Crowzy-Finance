@@ -21,7 +21,9 @@ import 'thinking_dots.dart';
 const _exampleQuestions = [
   'How much did I spend on food last week?',
   'How does this month compare to last month?',
-  'Am I on pace for my goals?',
+  'Can I afford a Rp 2.500.000 phone this month?',
+  'How much can I spend this week?',
+  'Am I saving enough for my goals?',
 ];
 
 class ChatQaTab extends ConsumerStatefulWidget {
@@ -66,8 +68,8 @@ class _ChatQaTabState extends ConsumerState<ChatQaTab> {
     if (!mounted) return;
 
     switch (outcome) {
-      case CorrectionNotCorrection():
-        await notifier.answerQuestion();
+      case CorrectionNotCorrection(:final kind):
+        await notifier.answerQuestion(kind: kind);
       case CorrectionNoMatch():
         notifier.appendAssistantMessage(
           "I couldn't find a matching transaction for that — try editing it manually.",
@@ -138,7 +140,21 @@ class _ChatQaTabState extends ConsumerState<ChatQaTab> {
                       onRetry: message.isError ? () => _retry(state, index) : null,
                     ).entrance(context),
                   ),
-                if (state.isLoading) const ThinkingDots(),
+                if (state.isLoading) ...[
+                  const ThinkingDots(),
+                  if (state.status != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        state.status!,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: AppColors.textMuted),
+                      ),
+                    ),
+                ],
               ],
             ],
           ),
@@ -179,7 +195,7 @@ class _EmptyState extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Ask a question about your income, spending, or goals.',
+            'Ask about your income, spending or goals, or what to do with your money.',
             textAlign: TextAlign.center,
             style: Theme.of(context)
                 .textTheme
@@ -198,6 +214,15 @@ class _EmptyState extends StatelessWidget {
                   onPressed: () => onExampleTap(question),
                 ),
             ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Guidance comes from your own records. It is not financial advice.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: AppColors.textFaint, height: 1.45),
           ),
         ],
       ),

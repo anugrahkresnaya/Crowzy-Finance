@@ -1,4 +1,5 @@
 import 'package:crowzy_finance/core/theme/app_theme.dart';
+import 'package:crowzy_finance/data/models/ai_correction_intent.dart';
 import 'package:crowzy_finance/data/models/ai_transaction_suggestion.dart';
 import 'package:crowzy_finance/data/models/chat_message.dart';
 import 'package:crowzy_finance/data/models/passive_insight.dart';
@@ -17,6 +18,7 @@ ChatQaState _initialChat = const ChatQaState();
 PassiveInsight? _insight;
 final List<String> _classified = [];
 final List<String> _parsed = [];
+final List<AiQuestionKind> _answeredAs = [];
 
 class _FakeChat extends ChatQa {
   @override
@@ -29,7 +31,10 @@ class _FakeChat extends ChatQa {
   }
 
   @override
-  Future<void> answerQuestion() async => appendAssistantMessage('Here is your answer');
+  Future<void> answerQuestion({AiQuestionKind kind = AiQuestionKind.facts}) async {
+    _answeredAs.add(kind);
+    appendAssistantMessage('Here is your answer');
+  }
 }
 
 class _FakeInsight extends PassiveInsightController {
@@ -55,6 +60,7 @@ void main() {
     _initialChat = const ChatQaState();
     _insight = null;
     _classified.clear();
+    _answeredAs.clear();
     _parsed.clear();
   });
 
@@ -108,8 +114,13 @@ void main() {
       await pump(tester);
 
       expect(find.text('Ask'), findsWidgets);
-      expect(find.text('Ask a question about your income, spending, or goals.'), findsOneWidget);
+      expect(find.text('Ask about your income, spending or goals, or what to do with your money.'), findsOneWidget);
       expect(find.text('How much did I spend on food last week?'), findsOneWidget);
+      expect(find.text('Can I afford a Rp 2.500.000 phone this month?'), findsOneWidget);
+      expect(
+        find.text('Guidance comes from your own records. It is not financial advice.'),
+        findsOneWidget,
+      );
       expect(find.byType(TextField), findsOneWidget);
     });
 
@@ -128,13 +139,13 @@ void main() {
     testWidgets('tapping an example sends it and shows the answer', (tester) async {
       await pump(tester);
 
-      await tester.tap(find.text('Am I on pace for my goals?'));
+      await tester.tap(find.text('Am I saving enough for my goals?'));
       await tester.pumpAndSettle();
 
-      expect(_classified, ['Am I on pace for my goals?']);
+      expect(_classified, ['Am I saving enough for my goals?']);
       expect(find.byType(ChatMessageBubble), findsNWidgets(2));
       expect(find.text('Here is your answer'), findsOneWidget);
-      expect(find.text('Ask a question about your income, spending, or goals.'), findsNothing);
+      expect(find.text('Ask about your income, spending or goals, or what to do with your money.'), findsNothing);
     });
 
     testWidgets('typing a message and pressing send posts it', (tester) async {
@@ -166,6 +177,24 @@ void main() {
       expect(find.byType(ThinkingDots), findsOneWidget);
       final send = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded));
       expect(send.onPressed, isNull);
+    });
+
+    testWidgets('says what it is doing while it looks something up', (tester) async {
+      _initialChat = ChatQaState(
+        messages: [_msg('Hello')],
+        isLoading: true,
+        status: 'Checking your records…',
+      );
+      await pump(tester, settle: false);
+
+      expect(find.text('Checking your records…'), findsOneWidget);
+    });
+
+    testWidgets('shows no status line when it is just thinking', (tester) async {
+      _initialChat = ChatQaState(messages: [_msg('Hello')], isLoading: true);
+      await pump(tester, settle: false);
+
+      expect(find.text('Checking your records…'), findsNothing);
     });
 
     testWidgets('a failed answer can be retried by resending the question', (tester) async {

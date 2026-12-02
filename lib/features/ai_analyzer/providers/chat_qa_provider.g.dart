@@ -54,7 +54,7 @@ final class ChatContextProvider
   }
 }
 
-String _$chatContextHash() => r'1a8d78c33cee0323e01b8b5e398398f58a12d54f';
+String _$chatContextHash() => r'86f61f58c55b43b545e07d2f11d2123645fcfe80';
 
 @ProviderFor(ChatQa)
 final chatQaProvider = ChatQaProvider._();
@@ -87,7 +87,7 @@ final class ChatQaProvider extends $NotifierProvider<ChatQa, ChatQaState> {
   }
 }
 
-String _$chatQaHash() => r'67210d6c29f98ba25ea02a780a5c88fe192e531c';
+String _$chatQaHash() => r'9e6cdbe5d0a957ea2acb563b14c15db76f958576';
 
 abstract class _$ChatQa extends $Notifier<ChatQaState> {
   ChatQaState build();
