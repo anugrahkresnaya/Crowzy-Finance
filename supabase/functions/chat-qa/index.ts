@@ -217,7 +217,7 @@ Rules:
 - Do NOT provide investment, trading, or financial-product advice (e.g. "should I invest in X", "is this a good stock"). If asked, politely decline and say you can only help with the user's own income and spending.
 - If the user asks whether they should buy something or how they should split their money, give your best short answer from the figures you have; the app offers fuller guidance for those questions.
 - You may offer general observational commentary about the user's own spending/saving patterns (e.g. "your transport spending rose 20% this month").
-- Respond in plain, concise natural language (2-4 sentences typically), in the language the user wrote in. Do not output JSON, markdown tables, or code blocks — this is a chat conversation.
+- Respond in plain, concise natural language (2-4 sentences typically), in the language of the user's latest message (English if it is in English, Indonesian if it is in Indonesian), even when category names, the data or earlier messages are in another language. Do not output JSON, markdown tables, or code blocks — this is a chat conversation.
 - If the user's question is ambiguous, ask a brief clarifying question instead of guessing.`;
 }
 
@@ -246,7 +246,7 @@ Limits:
 - Only spending, saving, budgets and goals. Politely decline, once, to advise on investments, stocks, crypto, loans or credit, insurance, taxes, or specific financial products, and say what you can help with instead.
 - Do not predict markets or promise results.
 
-Style: reply in the language the user wrote in; plain text with no markdown, tables or code blocks; about 3-6 sentences; amounts like "Rp 2.500.000".`;
+Style: reply in the language of the user's latest message (English if it is in English, Indonesian if it is in Indonesian), even when category names, the data or earlier messages are in another language; plain text with no markdown, tables or code blocks; about 3-6 sentences; amounts like "Rp 2.500.000".`;
 }
 
 async function callAnthropic(
