@@ -29,6 +29,9 @@ _AiCorrectionIntent _$AiCorrectionIntentFromJson(Map<String, dynamic> json) =>
             unknownValue: AiQuestionKind.facts,
           ) ??
           AiQuestionKind.facts,
+      isBalanceFix: json['is_balance_fix'] as bool? ?? false,
+      accountHint: json['account_hint'] as String?,
+      realBalance: (json['real_balance'] as num?)?.toDouble(),
     );
 
 Map<String, dynamic> _$AiCorrectionIntentToJson(_AiCorrectionIntent instance) =>
@@ -44,6 +47,9 @@ Map<String, dynamic> _$AiCorrectionIntentToJson(_AiCorrectionIntent instance) =>
       'new_note': instance.newNote,
       'confidence': _$AiConfidenceEnumMap[instance.confidence]!,
       'question_kind': _$AiQuestionKindEnumMap[instance.questionKind]!,
+      'is_balance_fix': instance.isBalanceFix,
+      'account_hint': instance.accountHint,
+      'real_balance': instance.realBalance,
     };
 
 const _$AiConfidenceEnumMap = {

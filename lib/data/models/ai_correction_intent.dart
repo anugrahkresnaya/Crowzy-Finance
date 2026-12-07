@@ -30,6 +30,13 @@ abstract class AiCorrectionIntent with _$AiCorrectionIntent {
     @JsonKey(name: 'question_kind', unknownEnumValue: AiQuestionKind.facts)
     @Default(AiQuestionKind.facts)
     AiQuestionKind questionKind,
+
+    /// The user states what an account really holds and wants it matched
+    /// ("my BCA actually has 1.2jt"). [accountHint] names the account as they
+    /// said it, [realBalance] is the amount.
+    @JsonKey(name: 'is_balance_fix') @Default(false) bool isBalanceFix,
+    @JsonKey(name: 'account_hint') String? accountHint,
+    @JsonKey(name: 'real_balance') double? realBalance,
   }) = _AiCorrectionIntent;
 
   factory AiCorrectionIntent.fromJson(Map<String, dynamic> json) =>

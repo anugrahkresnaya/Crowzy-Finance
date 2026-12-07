@@ -21,6 +21,19 @@ const TOOL_SCHEMA = {
     type: "object",
     required: ["is_correction", "confidence"],
     properties: {
+      is_balance_fix: {
+        type: "boolean",
+        description:
+          "True only if the user states what one of their accounts really holds right now and wants the app to match it, e.g. 'my BCA actually has 1.2jt', 'cash in my wallet is 50rb now, fix it', 'set my DANA balance to 300k'. False for questions and hypotheticals ('if my BCA had 1.2jt, could I buy X?', 'how much is in BCA?').",
+      },
+      account_hint: {
+        type: ["string", "null"],
+        description: "For a balance fix: the account as the user named it, e.g. 'BCA', 'cash', 'my wallet'. Null if not named.",
+      },
+      real_balance: {
+        type: ["number", "null"],
+        description: "For a balance fix: the balance the user says the account really has, as a plain number.",
+      },
       question_kind: {
         type: "string",
         enum: ["facts", "advice"],
@@ -78,6 +91,8 @@ Examples of correction requests: "my coffee transaction should be 500k not 50k",
 Examples of NOT corrections: plain questions about spending/income/goals ("how much did I spend on food last week?"), requests to add a brand-new transaction ("spent 50k on coffee today"), general chat. Set is_correction to false for these, and for anything ambiguous — when unsure, prefer false, since a wrong positive here is more disruptive than a wrong negative.
 
 When is_correction is true, extract only what the user explicitly stated as hints for finding and updating the transaction — normalize shorthand amounts ("50k" -> 50000, "1.5jt"/"1.5 juta" -> 1500000, "10rb" -> 10000). Never guess a value that wasn't stated; leave it null instead. Do not invent a target_description or category_hint if the message doesn't give one.
+
+A third kind of message is a balance fix: the user says what one of their accounts really holds now and wants the app to match it ("my BCA actually has 1.2jt", "cash is 50rb now, fix it", "DANA should be 300k"). Set is_balance_fix to true, is_correction to false, and extract account_hint and real_balance (normalize shorthand the same way). A question or hypothetical about a balance is not a balance fix. When unsure, set is_balance_fix to false.
 
 For messages that are not corrections, also set question_kind. "advice" is a decision about the user's own money: "can I afford a 3 million phone?", "should I buy this?", "how should I split my salary?", "am I saving enough for my goals?", "how much can I spend this week?". "facts" is everything descriptive: "how much did I spend on food last week?", "how does this month compare to last month?", "what is my balance?". When in doubt, use "facts".
 
@@ -170,6 +185,9 @@ Deno.serve(async (req) => {
         new_note: input.new_note ?? null,
         confidence: input.confidence ?? "medium",
         question_kind: input.question_kind === "advice" ? "advice" : "facts",
+        is_balance_fix: input.is_balance_fix === true && input.is_correction !== true,
+        account_hint: typeof input.account_hint === "string" ? input.account_hint : null,
+        real_balance: typeof input.real_balance === "number" ? input.real_balance : null,
       },
     });
   } catch (error) {

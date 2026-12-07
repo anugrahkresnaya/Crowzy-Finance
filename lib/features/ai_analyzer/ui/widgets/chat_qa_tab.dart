@@ -6,9 +6,13 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_motion.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/entrance.dart';
+import '../../../../data/models/account_model.dart';
 import '../../../../data/models/ai_correction_intent.dart';
 import '../../../../data/models/chat_message.dart';
 import '../../../../data/models/transaction_model.dart';
+import '../../../accounts/providers/balance_provider.dart';
+import '../../../accounts/ui/widgets/account_picker_sheet.dart';
+import '../../../accounts/ui/widgets/reconcile_sheet.dart';
 import '../../../categories/providers/category_provider.dart';
 import '../../../transactions/providers/transaction_provider.dart';
 import '../../providers/chat_qa_provider.dart';
@@ -76,11 +80,50 @@ class _ChatQaTabState extends ConsumerState<ChatQaTab> {
         );
       case CorrectionSingle(:final transaction, :final intent):
         await _handleMatch(transaction, intent);
+      case BalanceFixRequest():
+        await _handleBalanceFix(outcome);
       case CorrectionMultiple(:final candidates, :final intent):
         final categories = ref.read(categoryListProvider).value ?? const [];
         final chosen = await showCorrectionCandidatePickerSheet(context, candidates, categories);
         if (chosen != null && mounted) await _handleMatch(chosen, intent);
     }
+  }
+
+  /// "My BCA actually has 1.2jt": find the account (asking when it is not
+  /// clear), then open Check balance with the amount filled in. Nothing changes
+  /// until the user confirms there.
+  Future<void> _handleBalanceFix(BalanceFixRequest request) async {
+    final notifier = ref.read(chatQaProvider.notifier);
+    if (request.candidates.isEmpty) {
+      notifier.appendAssistantMessage(
+        "You don't have an account to check yet. Add one in Accounts first.",
+      );
+      return;
+    }
+
+    final balances = ref.read(accountBalanceMapProvider);
+    var account = request.candidates.length == 1 ? request.candidates.single : null;
+    if (account == null) {
+      account = await showAccountPickerSheet(
+        context,
+        accounts: request.candidates,
+        balances: balances,
+      );
+      if (!mounted) return;
+      if (account == null) {
+        notifier.appendAssistantMessage('Okay, I left your balances as they are.');
+        return;
+      }
+    }
+
+    final result = await showReconcileSheet(
+      context,
+      account: account,
+      shownBalance: balances[account.id] ?? account.initialBalance,
+      initialRealBalance: request.realBalance,
+    );
+    if (!mounted) return;
+    notifier.appendAssistantMessage(balanceFixReply(account, result));
   }
 
   Future<void> _handleMatch(TransactionModel transaction, AiCorrectionIntent intent) async {
@@ -271,5 +314,24 @@ class _InputBar extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// What the chat says after a balance fix from the chat.
+String balanceFixReply(AccountModel account, ReconcileResult? result) {
+  final name = account.name;
+  if (result == null) return 'Okay, I left $name as it is.';
+  final real = result.realBalance;
+  final shows = real == null ? '' : ' ${CurrencyFormatter.format(real)}';
+  switch (result.action) {
+    case ReconcileAction.corrected:
+      final moved = CurrencyFormatter.signed(result.gap.abs(), income: result.gap > 0);
+      return 'Done: $name now shows$shows. I added a balance correction of $moved, '
+          'which is not counted as spending or income.';
+    case ReconcileAction.matched:
+      return '$name already shows$shows, so there was nothing to correct.';
+    case ReconcileAction.addMissing:
+      return "Add the transaction you missed. If $name still doesn't match after that, "
+          'tell me its real balance again.';
   }
 }

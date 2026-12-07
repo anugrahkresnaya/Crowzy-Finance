@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:crowzy_finance/data/models/account_model.dart';
+import 'package:crowzy_finance/data/models/account_type.dart';
 import 'package:crowzy_finance/data/models/ai_correction_intent.dart';
 import 'package:crowzy_finance/data/models/ai_transaction_suggestion.dart';
 import 'package:crowzy_finance/data/models/category_model.dart';
@@ -7,6 +9,7 @@ import 'package:crowzy_finance/data/models/chat_message.dart';
 import 'package:crowzy_finance/data/models/chat_reply.dart';
 import 'package:crowzy_finance/data/models/transaction_model.dart';
 import 'package:crowzy_finance/data/models/transaction_type.dart';
+import 'package:crowzy_finance/features/accounts/providers/account_provider.dart';
 import 'package:crowzy_finance/features/ai_analyzer/providers/ai_analyzer_provider.dart';
 import 'package:crowzy_finance/features/ai_analyzer/providers/chat_qa_provider.dart';
 import 'package:crowzy_finance/features/ai_analyzer/repository/ai_analyzer_repository.dart';
@@ -72,6 +75,24 @@ class _Transactions extends TransactionList {
   ];
 }
 
+class _Accounts extends AccountList {
+  @override
+  Future<List<AccountModel>> build() async => [
+    for (final (id, name, type) in [
+      ('bca', 'BCA', AccountType.bank),
+      ('dana', 'DANA', AccountType.ewallet),
+    ])
+      AccountModel(
+        id: id,
+        userId: 'u1',
+        name: name,
+        type: type,
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      ),
+  ];
+}
+
 class _Categories extends CategoryList {
   @override
   Future<List<CategoryModel>> build() async => [
@@ -105,6 +126,7 @@ void main() {
       chatContextProvider.overrideWithValue(const {'current_balance': 1}),
       transactionListProvider.overrideWith(_Transactions.new),
       categoryListProvider.overrideWith(_Categories.new),
+      accountListProvider.overrideWith(_Accounts.new),
     ]);
     addTearDown(container.dispose);
     container.listen(chatQaProvider, (_, _) {});
@@ -112,6 +134,8 @@ void main() {
     container.listen(categoryListProvider, (_, _) {});
     await container.read(transactionListProvider.future);
     await container.read(categoryListProvider.future);
+    container.listen(accountListProvider, (_, _) {});
+    await container.read(accountListProvider.future);
     return (container, repository);
   }
 
@@ -255,6 +279,43 @@ void main() {
       expect((outcome as CorrectionNotCorrection).kind, AiQuestionKind.advice);
     });
 
+    test('a balance fix finds the account it names, with the amount', () async {
+      final (c, repo) = await setUpContainer(
+        const [],
+        intent: const AiCorrectionIntent(
+          isCorrection: false,
+          confidence: AiConfidence.high,
+          isBalanceFix: true,
+          accountHint: 'bca',
+          realBalance: 1200000,
+        ),
+      );
+
+      final outcome = await notifier(c).classifyAndMatch('my BCA actually has 1.2jt');
+
+      final request = outcome as BalanceFixRequest;
+      expect(request.candidates.map((a) => a.name), ['BCA']);
+      expect(request.realBalance, 1200000);
+      expect(repo.calls, isEmpty, reason: 'nothing is asked of the AI');
+      expect(c.read(chatQaProvider).isLoading, isFalse);
+    });
+
+    test('a balance fix with no account named offers every account', () async {
+      final (c, _) = await setUpContainer(
+        const [],
+        intent: const AiCorrectionIntent(
+          isCorrection: false,
+          confidence: AiConfidence.medium,
+          isBalanceFix: true,
+          realBalance: 50000,
+        ),
+      );
+
+      final outcome = await notifier(c).classifyAndMatch('it is 50rb now');
+
+      expect((outcome as BalanceFixRequest).candidates.map((a) => a.name), ['BCA', 'DANA']);
+    });
+
     test('a question with no kind is a facts question', () async {
       final (c, _) = await setUpContainer(const []);
 
@@ -366,6 +427,23 @@ void main() {
 
     test('is facts when the function does not say', () {
       expect(AiCorrectionIntent.fromJson(json()).questionKind, AiQuestionKind.facts);
+    });
+
+    test('reads a balance fix, and is not one by default', () {
+      final fix = AiCorrectionIntent.fromJson({
+        ...json(),
+        'is_balance_fix': true,
+        'account_hint': 'BCA',
+        'real_balance': 1200000,
+      });
+      expect(fix.isBalanceFix, isTrue);
+      expect(fix.accountHint, 'BCA');
+      expect(fix.realBalance, 1200000);
+
+      final plain = AiCorrectionIntent.fromJson(json());
+      expect(plain.isBalanceFix, isFalse);
+      expect(plain.accountHint, isNull);
+      expect(plain.realBalance, isNull);
     });
 
     test('reads advice, and treats anything unknown as facts', () {

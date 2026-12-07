@@ -1,5 +1,10 @@
 import 'package:crowzy_finance/core/theme/app_theme.dart';
+import 'package:crowzy_finance/data/models/account_model.dart';
+import 'package:crowzy_finance/data/models/account_type.dart';
 import 'package:crowzy_finance/data/models/ai_correction_intent.dart';
+import 'package:crowzy_finance/data/models/transaction_type.dart';
+import 'package:crowzy_finance/features/accounts/providers/balance_provider.dart';
+import 'package:crowzy_finance/features/accounts/providers/reconcile_provider.dart';
 import 'package:crowzy_finance/data/models/ai_transaction_suggestion.dart';
 import 'package:crowzy_finance/data/models/chat_message.dart';
 import 'package:crowzy_finance/data/models/passive_insight.dart';
@@ -19,6 +24,40 @@ PassiveInsight? _insight;
 final List<String> _classified = [];
 final List<String> _parsed = [];
 final List<AiQuestionKind> _answeredAs = [];
+CorrectionOutcome _outcome = const CorrectionOutcome.notCorrection();
+final List<double> _corrected = [];
+
+AccountModel _account(String id, String name) => AccountModel(
+  id: id,
+  userId: 'u1',
+  name: name,
+  type: AccountType.bank,
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
+);
+
+final _bca = _account('bca', 'BCA');
+final _dana = _account('dana', 'DANA');
+
+class _FakeReconcile implements ReconcileActions {
+  @override
+  double? shownBalance(String accountId) => 1350000;
+
+  @override
+  Future<double?> correct({required String accountId, required double realBalance, String? note}) async {
+    _corrected.add(realBalance);
+    final gap = realBalance - 1350000;
+    return gap == 0 ? null : gap;
+  }
+
+  @override
+  Future<void> settle({
+    required String correctionId,
+    required TransactionType addedType,
+    required double addedAmount,
+    required String? addedAccountId,
+  }) async {}
+}
 
 class _FakeChat extends ChatQa {
   @override
@@ -27,7 +66,7 @@ class _FakeChat extends ChatQa {
   @override
   Future<CorrectionOutcome> classifyAndMatch(String text) async {
     _classified.add(text);
-    return const CorrectionOutcome.notCorrection();
+    return _outcome;
   }
 
   @override
@@ -61,6 +100,8 @@ void main() {
     _insight = null;
     _classified.clear();
     _answeredAs.clear();
+    _outcome = const CorrectionOutcome.notCorrection();
+    _corrected.clear();
     _parsed.clear();
   });
 
@@ -80,6 +121,8 @@ void main() {
           chatQaProvider.overrideWith(_FakeChat.new),
           passiveInsightControllerProvider.overrideWith(_FakeInsight.new),
           transactionParserProvider.overrideWith(_FakeParser.new),
+          accountBalanceMapProvider.overrideWithValue(const {'bca': 1350000, 'dana': 200000}),
+          reconcileActionsProvider.overrideWithValue(_FakeReconcile()),
         ],
         child: MaterialApp(
           theme: AppTheme.dark,
@@ -347,6 +390,78 @@ void main() {
         findsNWidgets(3),
       );
       expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+  });
+
+  group('balance fix from the chat', () {
+    Future<void> say(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens Check balance with the amount filled in and corrects only on confirm', (tester) async {
+      _outcome = CorrectionOutcome.balanceFix(candidates: [_bca], realBalance: 1200000);
+      await pump(tester);
+
+      await say(tester, 'my BCA actually has 1.2jt');
+
+      // The sheet, prefilled, with the gap worked out, and nothing written yet.
+      expect(find.text("What's really in it?"), findsOneWidget);
+      expect(find.text('1.200.000'), findsOneWidget);
+      expect(find.text('−150.000'), findsOneWidget);
+      expect(_corrected, isEmpty);
+      expect(_answeredAs, isEmpty, reason: 'it is not sent to the AI as a question');
+
+      await tester.tap(find.text('Correct balance'));
+      await tester.pumpAndSettle();
+
+      expect(_corrected, [1200000]);
+      expect(
+        find.text(
+          'Done: BCA now shows Rp 1.200.000. I added a balance correction of −150.000, '
+          'which is not counted as spending or income.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('closing the sheet changes nothing and says so', (tester) async {
+      _outcome = CorrectionOutcome.balanceFix(candidates: [_bca], realBalance: 1200000);
+      await pump(tester);
+
+      await say(tester, 'my BCA actually has 1.2jt');
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+
+      expect(_corrected, isEmpty);
+      expect(find.text('Okay, I left BCA as it is.'), findsOneWidget);
+    });
+
+    testWidgets('asks which account when it is not clear', (tester) async {
+      _outcome = CorrectionOutcome.balanceFix(candidates: [_bca, _dana], realBalance: 250000);
+      await pump(tester);
+
+      await say(tester, 'it actually has 250rb');
+
+      expect(find.text('Choose an account'), findsOneWidget);
+      await tester.tap(find.text('DANA'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('DANA · CHECK BALANCE'), findsOneWidget);
+      expect(find.text('250.000'), findsOneWidget);
+    });
+
+    testWidgets('with no account at all it says what to do', (tester) async {
+      _outcome = const CorrectionOutcome.balanceFix(candidates: [], realBalance: 1);
+      await pump(tester);
+
+      await say(tester, 'my BCA actually has 1.2jt');
+
+      expect(
+        find.text("You don't have an account to check yet. Add one in Accounts first."),
+        findsOneWidget,
+      );
     });
   });
 }

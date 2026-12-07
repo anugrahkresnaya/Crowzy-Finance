@@ -4,12 +4,14 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../data/models/account_model.dart';
 import '../../../data/models/ai_correction_intent.dart';
 import '../../../data/models/chat_message.dart';
 import '../../../data/models/chat_reply.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../accounts/providers/account_provider.dart';
 import '../../accounts/providers/balance_provider.dart';
+import '../../accounts/utils/account_matcher.dart';
 import '../../accounts/utils/corrections.dart';
 import '../../budgets/providers/budget_provider.dart';
 import '../../categories/providers/category_provider.dart';
@@ -75,6 +77,11 @@ sealed class CorrectionOutcome {
       CorrectionSingle;
   const factory CorrectionOutcome.multiple(List<TransactionModel> candidates, AiCorrectionIntent intent) =
       CorrectionMultiple;
+  const factory CorrectionOutcome.balanceFix({
+    required List<AccountModel> candidates,
+    required double? realBalance,
+    String? accountHint,
+  }) = BalanceFixRequest;
 }
 
 class CorrectionNotCorrection extends CorrectionOutcome {
@@ -92,6 +99,17 @@ class CorrectionSingle extends CorrectionOutcome {
   const CorrectionSingle(this.transaction, this.intent);
   final TransactionModel transaction;
   final AiCorrectionIntent intent;
+}
+
+/// The user said what an account really holds. [candidates] are the accounts
+/// they may mean (one when it is clear, every active one when it is not, none
+/// when they have no accounts); [realBalance] is null when they gave no amount.
+/// Nothing is changed until they confirm in the Check balance sheet.
+class BalanceFixRequest extends CorrectionOutcome {
+  const BalanceFixRequest({required this.candidates, required this.realBalance, this.accountHint});
+  final List<AccountModel> candidates;
+  final double? realBalance;
+  final String? accountHint;
 }
 
 class CorrectionMultiple extends CorrectionOutcome {
@@ -192,6 +210,13 @@ class ChatQa extends _$ChatQa {
       } catch (_) {
         // Fall back to the plain-question path if intent classification fails.
         return const CorrectionOutcome.notCorrection();
+      }
+      if (intent.isBalanceFix) {
+        return CorrectionOutcome.balanceFix(
+          candidates: matchAccounts(intent.accountHint, ref.read(accountListProvider).value ?? const []),
+          realBalance: intent.realBalance,
+          accountHint: intent.accountHint,
+        );
       }
       if (!intent.isCorrection) return CorrectionOutcome.notCorrection(kind: intent.questionKind);
 
