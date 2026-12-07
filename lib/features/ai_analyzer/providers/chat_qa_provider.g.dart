@@ -133,7 +133,7 @@ final class ChatQaProvider extends $NotifierProvider<ChatQa, ChatQaState> {
   }
 }
 
-String _$chatQaHash() => r'f000cfe47341ce408c05c30aed017ce831f3e8ad';
+String _$chatQaHash() => r'3100da4b0d19b175eeb6859cace40efd1697036a';
 
 abstract class _$ChatQa extends $Notifier<ChatQaState> {
   ChatQaState build();
