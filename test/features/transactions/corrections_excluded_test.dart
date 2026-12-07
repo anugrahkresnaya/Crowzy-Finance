@@ -107,6 +107,12 @@ void main() {
     expect(expense, 100);
     // 1000 - 100 - 250 + 40: the corrections are in the balance.
     expect(context['current_balance'], 690);
+
+    // And it is told about them apart from spending: -250 + 40 this month.
+    final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    expect(context['balance_corrections'], [
+      {'month': month, 'net': -210.0, 'count': 2},
+    ]);
   });
 
   test('the home balance counts the corrections', () async {

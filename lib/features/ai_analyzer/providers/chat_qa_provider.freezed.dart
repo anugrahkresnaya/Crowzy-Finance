@@ -14,7 +14,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ChatQaState {
 
- List<ChatMessage> get messages; bool get isLoading;
+ List<ChatMessage> get messages; bool get isLoading;/// What the assistant is doing while it works, when it is more than thinking
+/// (for example looking something up in the user's records).
+ String? get status;
 /// Create a copy of ChatQaState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +27,16 @@ $ChatQaStateCopyWith<ChatQaState> get copyWith => _$ChatQaStateCopyWithImpl<Chat
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatQaState&&const DeepCollectionEquality().equals(other.messages, messages)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatQaState&&const DeepCollectionEquality().equals(other.messages, messages)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.status, status) || other.status == status));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(messages),isLoading);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(messages),isLoading,status);
 
 @override
 String toString() {
-  return 'ChatQaState(messages: $messages, isLoading: $isLoading)';
+  return 'ChatQaState(messages: $messages, isLoading: $isLoading, status: $status)';
 }
 
 
@@ -45,7 +47,7 @@ abstract mixin class $ChatQaStateCopyWith<$Res>  {
   factory $ChatQaStateCopyWith(ChatQaState value, $Res Function(ChatQaState) _then) = _$ChatQaStateCopyWithImpl;
 @useResult
 $Res call({
- List<ChatMessage> messages, bool isLoading
+ List<ChatMessage> messages, bool isLoading, String? status
 });
 
 
@@ -62,11 +64,12 @@ class _$ChatQaStateCopyWithImpl<$Res>
 
 /// Create a copy of ChatQaState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? messages = null,Object? isLoading = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? messages = null,Object? isLoading = null,Object? status = freezed,}) {
   return _then(_self.copyWith(
 messages: null == messages ? _self.messages : messages // ignore: cast_nullable_to_non_nullable
 as List<ChatMessage>,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -151,10 +154,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<ChatMessage> messages,  bool isLoading)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<ChatMessage> messages,  bool isLoading,  String? status)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ChatQaState() when $default != null:
-return $default(_that.messages,_that.isLoading);case _:
+return $default(_that.messages,_that.isLoading,_that.status);case _:
   return orElse();
 
 }
@@ -172,10 +175,10 @@ return $default(_that.messages,_that.isLoading);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<ChatMessage> messages,  bool isLoading)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<ChatMessage> messages,  bool isLoading,  String? status)  $default,) {final _that = this;
 switch (_that) {
 case _ChatQaState():
-return $default(_that.messages,_that.isLoading);case _:
+return $default(_that.messages,_that.isLoading,_that.status);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -192,10 +195,10 @@ return $default(_that.messages,_that.isLoading);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<ChatMessage> messages,  bool isLoading)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<ChatMessage> messages,  bool isLoading,  String? status)?  $default,) {final _that = this;
 switch (_that) {
 case _ChatQaState() when $default != null:
-return $default(_that.messages,_that.isLoading);case _:
+return $default(_that.messages,_that.isLoading,_that.status);case _:
   return null;
 
 }
@@ -207,7 +210,7 @@ return $default(_that.messages,_that.isLoading);case _:
 
 
 class _ChatQaState implements ChatQaState {
-  const _ChatQaState({final  List<ChatMessage> messages = const [], this.isLoading = false}): _messages = messages;
+  const _ChatQaState({final  List<ChatMessage> messages = const [], this.isLoading = false, this.status}): _messages = messages;
   
 
  final  List<ChatMessage> _messages;
@@ -218,6 +221,9 @@ class _ChatQaState implements ChatQaState {
 }
 
 @override@JsonKey() final  bool isLoading;
+/// What the assistant is doing while it works, when it is more than thinking
+/// (for example looking something up in the user's records).
+@override final  String? status;
 
 /// Create a copy of ChatQaState
 /// with the given fields replaced by the non-null parameter values.
@@ -229,16 +235,16 @@ _$ChatQaStateCopyWith<_ChatQaState> get copyWith => __$ChatQaStateCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatQaState&&const DeepCollectionEquality().equals(other._messages, _messages)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatQaState&&const DeepCollectionEquality().equals(other._messages, _messages)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.status, status) || other.status == status));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_messages),isLoading);
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_messages),isLoading,status);
 
 @override
 String toString() {
-  return 'ChatQaState(messages: $messages, isLoading: $isLoading)';
+  return 'ChatQaState(messages: $messages, isLoading: $isLoading, status: $status)';
 }
 
 
@@ -249,7 +255,7 @@ abstract mixin class _$ChatQaStateCopyWith<$Res> implements $ChatQaStateCopyWith
   factory _$ChatQaStateCopyWith(_ChatQaState value, $Res Function(_ChatQaState) _then) = __$ChatQaStateCopyWithImpl;
 @override @useResult
 $Res call({
- List<ChatMessage> messages, bool isLoading
+ List<ChatMessage> messages, bool isLoading, String? status
 });
 
 
@@ -266,11 +272,12 @@ class __$ChatQaStateCopyWithImpl<$Res>
 
 /// Create a copy of ChatQaState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? messages = null,Object? isLoading = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? messages = null,Object? isLoading = null,Object? status = freezed,}) {
   return _then(_ChatQaState(
 messages: null == messages ? _self._messages : messages // ignore: cast_nullable_to_non_nullable
 as List<ChatMessage>,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

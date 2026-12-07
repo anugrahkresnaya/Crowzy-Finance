@@ -13,21 +13,49 @@ import '../../../transactions/ui/add_edit_transaction_screen.dart';
 import '../../providers/reconcile_provider.dart';
 import '../../utils/corrections.dart';
 
+/// What the user did in the sheet.
+enum ReconcileAction {
+  /// A correction was written for [ReconcileResult.gap].
+  corrected,
+
+  /// The balances already matched; nothing was written.
+  matched,
+
+  /// They chose to add the transaction they forgot instead.
+  addMissing,
+}
+
+class ReconcileResult {
+  const ReconcileResult(this.action, {this.gap = 0, this.realBalance});
+
+  final ReconcileAction action;
+
+  /// How far the balance moved: negative when the real balance was lower.
+  final double gap;
+
+  /// The balance the user typed.
+  final double? realBalance;
+}
+
 /// "What's really in it?": the user types what the account really holds and the
 /// app closes the gap with one correction, or sends them to add the
-/// transactions they forgot.
-Future<void> showReconcileSheet(
+/// transactions they forgot. [initialRealBalance] fills the field in, for when
+/// the amount is already known (from the chat); nothing is written until the
+/// user confirms. Returns what they did, or null if they closed the sheet.
+Future<ReconcileResult?> showReconcileSheet(
   BuildContext context, {
   required AccountModel account,
   required double shownBalance,
+  double? initialRealBalance,
 }) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<ReconcileResult>(
     context: context,
     sheetAnimationStyle: AppMotion.sheetAnimation(context),
     isScrollControlled: true,
     builder: (sheetContext) => _ReconcileSheet(
       account: account,
       shownBalance: shownBalance,
+      initialRealBalance: initialRealBalance,
       pageContext: context,
     ),
   );
@@ -37,11 +65,13 @@ class _ReconcileSheet extends ConsumerStatefulWidget {
   const _ReconcileSheet({
     required this.account,
     required this.shownBalance,
+    required this.initialRealBalance,
     required this.pageContext,
   });
 
   final AccountModel account;
   final double shownBalance;
+  final double? initialRealBalance;
 
   /// The screen the sheet was opened from, used to open the transaction form
   /// once the sheet has closed.
@@ -52,8 +82,13 @@ class _ReconcileSheet extends ConsumerStatefulWidget {
 }
 
 class _ReconcileSheetState extends ConsumerState<_ReconcileSheet> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: _prefill(widget.initialRealBalance));
   bool _saving = false;
+
+  /// The field only takes whole, positive amounts.
+  static String _prefill(double? amount) => amount == null || amount < 0
+      ? ''
+      : ThousandsInputFormatter.group(amount.round().toString());
 
   @override
   void initState() {
@@ -74,10 +109,15 @@ class _ReconcileSheetState extends ConsumerState<_ReconcileSheet> {
   Future<void> _correct(double real) async {
     setState(() => _saving = true);
     try {
-      await ref
+      final gap = await ref
           .read(reconcileActionsProvider)
           .correct(accountId: widget.account.id, realBalance: real);
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      Navigator.of(context).pop(
+        gap == null
+            ? ReconcileResult(ReconcileAction.matched, realBalance: real)
+            : ReconcileResult(ReconcileAction.corrected, gap: gap, realBalance: real),
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -89,7 +129,7 @@ class _ReconcileSheetState extends ConsumerState<_ReconcileSheet> {
 
   void _addMissing() {
     final pageContext = widget.pageContext;
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(ReconcileResult(ReconcileAction.addMissing, realBalance: _real));
     if (!pageContext.mounted) return;
     pushSlide(pageContext, AddEditTransactionScreen(initialAccountId: widget.account.id));
   }
@@ -197,7 +237,9 @@ class _ReconcileSheetState extends ConsumerState<_ReconcileSheet> {
             const SizedBox(height: 18),
             if (size == GapSize.match)
               FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(context).pop(
+                  ReconcileResult(ReconcileAction.matched, realBalance: real),
+                ),
                 child: const Text('Done'),
               ),
             if (size == GapSize.small || size == GapSize.large) ...[
