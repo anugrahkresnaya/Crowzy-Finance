@@ -70,7 +70,7 @@ const TOOLS = [
   {
     name: "category_by_month",
     description:
-      "One category's total and number of transactions in each of the last N calendar months, ending with the current month, plus the monthly average. The category is found by its name, ignoring case.",
+      "One category's total and number of transactions in each of the last N calendar months, ending with the current month, plus the monthly average. Pass a name from the user's category list; a partial name also matches (e.g. 'transport' finds 'Transportasi'), and the result says which categories were counted. If nothing matches, the result lists the category names to choose from: pick the closest and call again.",
     input_schema: {
       type: "object",
       required: ["category"],
@@ -193,7 +193,11 @@ function cleanToolTurns(raw: unknown): ToolTurn[] | null {
   return turns;
 }
 
-const SHARED_DATA_NOTES = `Data coverage: "weekly" covers the last 8 Mon-Sun weeks (oldest first), "monthly" the last 12 calendar months (oldest first), "current_balance" is everything the user holds across all accounts, "wishlist_goals" shows each goal's name/target amount/current amount/deadline/completion status only. "balance_corrections" lists, per month (oldest first, months with none left out), the net of the user's balance corrections and how many there were: a correction is entered when the user checked an account's real balance and it differed from the app's, so a negative net means money left the accounts without a logged transaction, and a positive net means money arrived without one. Corrections are NOT part of "income" or "expense" or of the category figures, but they ARE part of "current_balance". You can mention them when they help explain a balance (for example, "your balance is lower than your logged spending explains because of corrections"), and you may suggest logging transactions more regularly if they are large or frequent, but never treat a correction as spending or income. Transfers between the user's own accounts are not spending or income either and are not in the figures.`;
+const SHARED_DATA_NOTES = `Named periods: "periods" gives this_week, last_week, this_month and last_month with their dates, income, expense and expense by category, worked out by the app. Weeks run Monday to Sunday. Use these first for questions about those periods ("last week" means periods.last_week); "this_week" and "this_month" are so far.
+
+Category names: "categories" lists the user's own category names. Users often say a category in other words or another language ("transport" for "Transportasi", "makan" for "Food"). Map what they say to the closest name in that list, and say which category you used. Never say they have no records for something before checking the category list, the figures above and, if needed, the tools.
+
+Data coverage: "weekly" covers the last 8 Mon-Sun weeks (oldest first), "monthly" the last 12 calendar months (oldest first), "current_balance" is everything the user holds across all accounts, "wishlist_goals" shows each goal's name/target amount/current amount/deadline/completion status only. "balance_corrections" lists, per month (oldest first, months with none left out), the net of the user's balance corrections and how many there were: a correction is entered when the user checked an account's real balance and it differed from the app's, so a negative net means money left the accounts without a logged transaction, and a positive net means money arrived without one. Corrections are NOT part of "income" or "expense" or of the category figures, but they ARE part of "current_balance". You can mention them when they help explain a balance (for example, "your balance is lower than your logged spending explains because of corrections"), and you may suggest logging transactions more regularly if they are large or frequent, but never treat a correction as spending or income. Transfers between the user's own accounts are not spending or income either and are not in the figures.`;
 
 function buildFactsPrompt(clientNow: string, context: Record<string, unknown>): string {
   return `You are a personal finance assistant answering questions about the user's own financial data.

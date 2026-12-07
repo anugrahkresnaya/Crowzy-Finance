@@ -162,6 +162,43 @@ void main() {
       expect(result['average_per_month'], 250000.0);
     });
 
+    test('a partial name finds the category, and says which one it counted', () {
+      final indonesian = AdvisorTools(
+        spending: [_tx(DateTime(2026, 12, 2), 25000, category: 'trans')],
+        categories: [_category('trans', 'Transportasi'), _category('food', 'Food')],
+        now: now,
+      );
+
+      final result = indonesian.run('category_by_month', {'category': 'transport', 'months': 1});
+
+      expect(result['matched_categories'], ['Transportasi']);
+      expect(result['months'], [
+        {'month': '2026-12', 'total': 25000.0, 'count': 1},
+      ]);
+    });
+
+    test('a longer phrase that contains the name also finds it', () {
+      final result = tools.run('category_by_month', {'category': 'food and drinks', 'months': 1});
+
+      expect(result['matched_categories'], ['Food']);
+    });
+
+    test('an exact name wins over partial ones', () {
+      final both = AdvisorTools(
+        spending: [
+          _tx(DateTime(2026, 12, 2), 1000, category: 'a'),
+          _tx(DateTime(2026, 12, 2), 9000, category: 'b'),
+        ],
+        categories: [_category('a', 'Fun'), _category('b', 'Fun money')],
+        now: now,
+      );
+
+      final result = both.run('category_by_month', {'category': 'fun', 'months': 1});
+
+      expect(result['matched_categories'], ['Fun']);
+      expect((result['months'] as List).single, {'month': '2026-12', 'total': 1000.0, 'count': 1});
+    });
+
     test('defaults to six months', () {
       final result = tools.run('category_by_month', {'category': 'Food'});
 

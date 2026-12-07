@@ -2,6 +2,7 @@ import '../../../data/models/category_model.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../../data/models/transaction_type.dart';
 import '../../../data/models/wishlist_model.dart';
+import '../../../core/constants/default_categories.dart';
 import '../../accounts/utils/corrections.dart';
 import '../../reports/repository/report_repository.dart';
 
@@ -19,8 +20,52 @@ Map<String, dynamic> buildChatContext({
   final weekly = repo.weeklyBuckets(transactions, categories, now: now);
   final monthly = repo.monthlyBuckets(transactions, categories, now: now);
 
+  // Named periods, so "last week" or "this month" needs no working out from
+  // the buckets below. Weeks run Monday to Sunday, as in "weekly".
+  Map<String, dynamic> period(DateTime from, DateTime to, double income, double expense,
+          Map<String, double> byCategory) =>
+      {
+        'from': _date(from),
+        'to': _date(to),
+        'income': income,
+        'expense': expense,
+        'expense_by_category': byCategory,
+      };
+  final thisWeek = weekly.last;
+  final lastWeek = weekly[weekly.length - 2];
+  final thisMonth = monthly.last;
+  final lastMonth = monthly[monthly.length - 2];
+
   return {
     'current_balance': allTimeBalance,
+    'periods': {
+      'this_week': period(thisWeek.weekStart, _plusDays(thisWeek.weekStart, 6), thisWeek.totalIncome,
+          thisWeek.totalExpense, thisWeek.expenseByCategory),
+      'last_week': period(lastWeek.weekStart, _plusDays(lastWeek.weekStart, 6), lastWeek.totalIncome,
+          lastWeek.totalExpense, lastWeek.expenseByCategory),
+      'this_month': period(thisMonth.month, _lastDayOf(thisMonth.month), thisMonth.totalIncome,
+          thisMonth.totalExpense, thisMonth.expenseByCategory),
+      'last_month': period(lastMonth.month, _lastDayOf(lastMonth.month), lastMonth.totalIncome,
+          lastMonth.totalExpense, lastMonth.expenseByCategory),
+    },
+    // The names the user files things under, so a question can be matched to
+    // the right one ("transport" may be "Transportasi" here).
+    'categories': {
+      'expense': [
+        for (final c in categories)
+          if (!c.isDeleted &&
+              c.type == TransactionType.expense &&
+              !DefaultCategories.isSystemCategory(c.id))
+            c.name,
+      ],
+      'income': [
+        for (final c in categories)
+          if (!c.isDeleted &&
+              c.type == TransactionType.income &&
+              !DefaultCategories.isSystemCategory(c.id))
+            c.name,
+      ],
+    },
     'weekly': [
       for (final b in weekly)
         {
@@ -80,3 +125,9 @@ List<Map<String, dynamic>> _correctionsByMonth(
     for (final key in months) {'month': key, 'net': net[key], 'count': count[key]},
   ];
 }
+
+String _date(DateTime date) => date.toIso8601String().split('T').first;
+
+DateTime _plusDays(DateTime date, int days) => DateTime(date.year, date.month, date.day + days);
+
+DateTime _lastDayOf(DateTime month) => DateTime(month.year, month.month + 1, 0);

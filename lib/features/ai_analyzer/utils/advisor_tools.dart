@@ -130,10 +130,8 @@ class AdvisorTools {
       return {'error': 'months must be between 1 and $maxMonths.'};
     }
 
-    final ids = {
-      for (final c in categories)
-        if (c.name.trim().toLowerCase() == wanted) c.id,
-    };
+    final matched = _matchCategories(wanted);
+    final ids = {for (final c in matched) c.id};
     if (ids.isEmpty) {
       return {
         'error': 'No category called "${input['category']}".',
@@ -155,6 +153,8 @@ class AdvisorTools {
 
     return {
       'category': input['category'],
+      // Which of the user's categories were counted, when the name was not exact.
+      'matched_categories': {for (final c in matched) c.name}.toList(),
       'months': [
         for (var i = 0; i < count; i++)
           {
@@ -165,6 +165,20 @@ class AdvisorTools {
       ],
       'average_per_month': _money(totals.fold(0.0, (a, b) => a + b) / count),
     };
+  }
+
+  /// The categories a name refers to: those with exactly that name, ignoring
+  /// case; failing that, those whose name contains it or is contained in it
+  /// ("transport" finds "Transportasi", "food & drinks" finds "Food").
+  List<CategoryModel> _matchCategories(String wanted) {
+    String norm(String name) => name.trim().toLowerCase();
+    final live = categories.where((c) => !c.isDeleted).toList();
+    final exact = live.where((c) => norm(c.name) == wanted).toList();
+    if (exact.isNotEmpty) return exact;
+    return live.where((c) {
+      final name = norm(c.name);
+      return name.isNotEmpty && (name.contains(wanted) || wanted.contains(name));
+    }).toList();
   }
 
   List<TransactionModel> _inRange(DateTime from, DateTime to) {
