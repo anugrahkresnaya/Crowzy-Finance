@@ -8,7 +8,11 @@ import 'package:crowzy_finance/data/models/category_model.dart';
 import 'package:crowzy_finance/data/models/chat_message.dart';
 import 'package:crowzy_finance/data/models/chat_reply.dart';
 import 'package:crowzy_finance/data/models/transaction_model.dart';
+import 'package:crowzy_finance/data/models/budget_model.dart';
 import 'package:crowzy_finance/data/models/transaction_type.dart';
+import 'package:crowzy_finance/data/models/wishlist_model.dart';
+import 'package:crowzy_finance/features/budgets/providers/budget_provider.dart';
+import 'package:crowzy_finance/features/wishlist/providers/wishlist_provider.dart';
 import 'package:crowzy_finance/features/accounts/providers/account_provider.dart';
 import 'package:crowzy_finance/features/ai_analyzer/providers/ai_analyzer_provider.dart';
 import 'package:crowzy_finance/features/ai_analyzer/providers/chat_qa_provider.dart';
@@ -19,8 +23,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Call {
-  _Call(this.kind, this.toolTurns, this.finalRound, this.history);
+  _Call(this.kind, this.toolTurns, this.finalRound, this.history, this.context);
 
+  final Map<String, dynamic> context;
   final AiQuestionKind kind;
   final List<Map<String, dynamic>> toolTurns;
   final bool finalRound;
@@ -43,7 +48,7 @@ class _ScriptedRepository implements AiAnalyzerRepository {
     List<Map<String, dynamic>> toolTurns = const [],
     bool finalRound = false,
   }) async {
-    calls.add(_Call(kind, [...toolTurns], finalRound, [...history]));
+    calls.add(_Call(kind, [...toolTurns], finalRound, [...history], context));
     final reply = replies[calls.length - 1 < replies.length ? calls.length - 1 : replies.length - 1];
     if (reply is ChatAnswer && reply.text == 'throw') throw const AiParseException('Service is down');
     return reply;
@@ -93,6 +98,16 @@ class _Accounts extends AccountList {
   ];
 }
 
+class _Wishlist extends WishlistList {
+  @override
+  Future<List<WishlistModel>> build() async => const [];
+}
+
+class _Budgets extends BudgetList {
+  @override
+  Future<List<BudgetModel>> build() async => const [];
+}
+
 class _Categories extends CategoryList {
   @override
   Future<List<CategoryModel>> build() async => [
@@ -119,17 +134,23 @@ void main() {
   Future<(ProviderContainer, _ScriptedRepository)> setUpContainer(
     List<ChatReply> replies, {
     AiCorrectionIntent? intent,
+    bool realContext = false,
+    bool warm = true,
   }) async {
     final repository = _ScriptedRepository(replies, intent: intent);
     final container = ProviderContainer(overrides: [
       aiAnalyzerRepositoryProvider.overrideWithValue(repository),
-      chatContextProvider.overrideWithValue(const {'current_balance': 1}),
+      if (!realContext) chatContextProvider.overrideWithValue(const {'current_balance': 1}),
       transactionListProvider.overrideWith(_Transactions.new),
       categoryListProvider.overrideWith(_Categories.new),
       accountListProvider.overrideWith(_Accounts.new),
+      wishlistListProvider.overrideWith(_Wishlist.new),
+      budgetListProvider.overrideWith(_Budgets.new),
     ]);
     addTearDown(container.dispose);
     container.listen(chatQaProvider, (_, _) {});
+    // Cold: nothing has loaded the data, as on the Ask tab with Home unmounted.
+    if (!warm) return (container, repository);
     container.listen(transactionListProvider, (_, _) {});
     container.listen(categoryListProvider, (_, _) {});
     await container.read(transactionListProvider.future);
@@ -259,6 +280,42 @@ void main() {
       final state = c.read(chatQaProvider);
       expect(state.messages.last.isError, isTrue);
       expect(state.isLoading, isFalse);
+    });
+  });
+
+  group('on a cold start, with nothing else holding the data', () {
+    test('a balance fix still finds the account', () async {
+      final (c, _) = await setUpContainer(
+        const [],
+        warm: false,
+        intent: const AiCorrectionIntent(
+          isCorrection: false,
+          confidence: AiConfidence.high,
+          isBalanceFix: true,
+          accountHint: 'cash',
+          realBalance: 50000,
+        ),
+      );
+
+      final outcome = await notifier(c).classifyAndMatch('my cash is 50rb now');
+
+      // No account is called cash here, so every account is offered, never none.
+      expect((outcome as BalanceFixRequest).candidates.map((a) => a.name), ['BCA', 'DANA']);
+    });
+
+    test('the AI is sent the accounts, not an empty list', () async {
+      final (c, repo) = await setUpContainer(
+        [const ChatAnswer('ok')],
+        warm: false,
+        realContext: true,
+      );
+      notifier(c).appendUserMessage('Can I afford it?');
+
+      await notifier(c).answerQuestion(kind: AiQuestionKind.advice);
+
+      final advisor = repo.calls.single.context['advisor'] as Map;
+      expect((advisor['accounts'] as List).map((a) => (a as Map)['name']), ['BCA', 'DANA']);
+      expect((advisor['month_to_date'] as Map)['expense'], greaterThanOrEqualTo(0));
     });
   });
 

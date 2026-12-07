@@ -160,6 +160,11 @@ class _ChatQaTabState extends ConsumerState<ChatQaTab> {
       }
     });
 
+    // Keep what the chat reads loaded while this tab is open: on the Ask tab
+    // nothing else may be holding accounts, budgets or goals.
+    ref.listen(chatDataLoadedProvider, (_, _) {});
+    ref.listen(chatContextProvider, (_, _) {});
+
     final state = ref.watch(chatQaProvider);
     final hasMessages = state.messages.isNotEmpty;
 

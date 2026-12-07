@@ -39,6 +39,21 @@ abstract class ChatQaState with _$ChatQaState {
   }) = _ChatQaState;
 }
 
+/// Everything the chat reads, loaded. The app shows one tab at a time, so on
+/// the Ask tab nothing else may be keeping accounts, budgets or goals loaded;
+/// reading them then would find nothing. The chat waits for this before it
+/// classifies or answers, and the Ask tab listens to it to keep it all warm.
+@riverpod
+Future<void> chatDataLoaded(Ref ref) async {
+  await Future.wait([
+    ref.watch(transactionListProvider.future),
+    ref.watch(categoryListProvider.future),
+    ref.watch(wishlistListProvider.future),
+    ref.watch(accountListProvider.future),
+    ref.watch(budgetListProvider.future),
+  ]);
+}
+
 @riverpod
 Map<String, dynamic> chatContext(Ref ref) {
   final transactions = ref.watch(spendingTransactionsProvider);
@@ -136,6 +151,23 @@ class ChatQa extends _$ChatQa {
     state = state.copyWith(messages: [...state.messages, message]);
   }
 
+  /// Runs [work] once the chat's data is loaded (or has failed to), holding it
+  /// loaded until [work] is done.
+  Future<T> _withData<T>(Future<T> Function() work) async {
+    final subscription = ref.listen(chatDataLoadedProvider, (_, _) {});
+    try {
+      try {
+        await ref.read(chatDataLoadedProvider.future);
+      } catch (_) {
+        // A list that failed to load should not stop the chat: carry on with
+        // whatever did load.
+      }
+      return await work();
+    } finally {
+      subscription.close();
+    }
+  }
+
   /// How many times the model may ask for lookups before it has to answer.
   static const maxToolRounds = 3;
 
@@ -146,6 +178,16 @@ class ChatQa extends _$ChatQa {
     if (state.isLoading) return;
     state = state.copyWith(isLoading: true, status: null);
     try {
+      await _withData(() => _answer(kind));
+    } catch (e) {
+      appendAssistantMessage('$e', isError: true);
+    } finally {
+      state = state.copyWith(isLoading: false, status: null);
+    }
+  }
+
+  Future<void> _answer(AiQuestionKind kind) async {
+    {
       final repository = ref.read(aiAnalyzerRepositoryProvider);
       final context = ref.read(chatContextProvider);
       final tools = AdvisorTools(
@@ -186,10 +228,6 @@ class ChatQa extends _$ChatQa {
               });
         }
       }
-    } catch (e) {
-      appendAssistantMessage('$e', isError: true);
-    } finally {
-      state = state.copyWith(isLoading: false, status: null);
     }
   }
 
@@ -204,37 +242,42 @@ class ChatQa extends _$ChatQa {
     if (state.isLoading) return const CorrectionOutcome.notCorrection();
     state = state.copyWith(isLoading: true);
     try {
-      final AiCorrectionIntent intent;
-      try {
-        intent = await ref.read(aiAnalyzerRepositoryProvider).parseCorrectionIntent(text);
-      } catch (_) {
-        // Fall back to the plain-question path if intent classification fails.
-        return const CorrectionOutcome.notCorrection();
-      }
-      if (intent.isBalanceFix) {
-        return CorrectionOutcome.balanceFix(
-          candidates: matchAccounts(intent.accountHint, ref.read(accountListProvider).value ?? const []),
-          realBalance: intent.realBalance,
-          accountHint: intent.accountHint,
-        );
-      }
-      if (!intent.isCorrection) return CorrectionOutcome.notCorrection(kind: intent.questionKind);
-
-      // The legs of a transfer are not something a correction can mean.
-      final transactions = ref.read(spendingTransactionsProvider);
-      final categories = ref.read(categoryListProvider).value ?? const [];
-      final candidates = matchCorrectionCandidates(
-        intent: intent,
-        transactions: transactions,
-        categories: categories,
-      );
-
-      if (candidates.isEmpty) return const CorrectionOutcome.noMatch();
-      if (candidates.length == 1) return CorrectionOutcome.single(candidates.first, intent);
-      return CorrectionOutcome.multiple(candidates, intent);
+      return await _withData(() => _classify(text));
     } finally {
       state = state.copyWith(isLoading: false);
     }
+  }
+
+  Future<CorrectionOutcome> _classify(String text) async {
+    final AiCorrectionIntent intent;
+    try {
+      intent = await ref.read(aiAnalyzerRepositoryProvider).parseCorrectionIntent(text);
+    } catch (_) {
+      // Fall back to the plain-question path if intent classification fails.
+      return const CorrectionOutcome.notCorrection();
+    }
+
+    if (intent.isBalanceFix) {
+      return CorrectionOutcome.balanceFix(
+        candidates: matchAccounts(intent.accountHint, ref.read(accountListProvider).value ?? const []),
+        realBalance: intent.realBalance,
+        accountHint: intent.accountHint,
+      );
+    }
+    if (!intent.isCorrection) return CorrectionOutcome.notCorrection(kind: intent.questionKind);
+
+    // The legs of a transfer are not something a correction can mean.
+    final transactions = ref.read(spendingTransactionsProvider);
+    final categories = ref.read(categoryListProvider).value ?? const [];
+    final candidates = matchCorrectionCandidates(
+      intent: intent,
+      transactions: transactions,
+      categories: categories,
+    );
+
+    if (candidates.isEmpty) return const CorrectionOutcome.noMatch();
+    if (candidates.length == 1) return CorrectionOutcome.single(candidates.first, intent);
+    return CorrectionOutcome.multiple(candidates, intent);
   }
 
   void reset() => state = const ChatQaState();

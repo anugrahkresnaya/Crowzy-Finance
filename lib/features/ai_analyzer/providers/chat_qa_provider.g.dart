@@ -8,6 +8,52 @@ part of 'chat_qa_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Everything the chat reads, loaded. The app shows one tab at a time, so on
+/// the Ask tab nothing else may be keeping accounts, budgets or goals loaded;
+/// reading them then would find nothing. The chat waits for this before it
+/// classifies or answers, and the Ask tab listens to it to keep it all warm.
+
+@ProviderFor(chatDataLoaded)
+final chatDataLoadedProvider = ChatDataLoadedProvider._();
+
+/// Everything the chat reads, loaded. The app shows one tab at a time, so on
+/// the Ask tab nothing else may be keeping accounts, budgets or goals loaded;
+/// reading them then would find nothing. The chat waits for this before it
+/// classifies or answers, and the Ask tab listens to it to keep it all warm.
+
+final class ChatDataLoadedProvider
+    extends $FunctionalProvider<AsyncValue<void>, void, FutureOr<void>>
+    with $FutureModifier<void>, $FutureProvider<void> {
+  /// Everything the chat reads, loaded. The app shows one tab at a time, so on
+  /// the Ask tab nothing else may be keeping accounts, budgets or goals loaded;
+  /// reading them then would find nothing. The chat waits for this before it
+  /// classifies or answers, and the Ask tab listens to it to keep it all warm.
+  ChatDataLoadedProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'chatDataLoadedProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$chatDataLoadedHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<void> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<void> create(Ref ref) {
+    return chatDataLoaded(ref);
+  }
+}
+
+String _$chatDataLoadedHash() => r'ae7f5ec72d1d719c06005c53358c5328ed86c315';
 
 @ProviderFor(chatContext)
 final chatContextProvider = ChatContextProvider._();
@@ -87,7 +133,7 @@ final class ChatQaProvider extends $NotifierProvider<ChatQa, ChatQaState> {
   }
 }
 
-String _$chatQaHash() => r'9e6cdbe5d0a957ea2acb563b14c15db76f958576';
+String _$chatQaHash() => r'f000cfe47341ce408c05c30aed017ce831f3e8ad';
 
 abstract class _$ChatQa extends $Notifier<ChatQaState> {
   ChatQaState build();

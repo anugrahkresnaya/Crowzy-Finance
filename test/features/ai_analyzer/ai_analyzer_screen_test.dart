@@ -123,6 +123,8 @@ void main() {
           transactionParserProvider.overrideWith(_FakeParser.new),
           accountBalanceMapProvider.overrideWithValue(const {'bca': 1350000, 'dana': 200000}),
           reconcileActionsProvider.overrideWithValue(_FakeReconcile()),
+          chatDataLoadedProvider.overrideWith((ref) async {}),
+          chatContextProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp(
           theme: AppTheme.dark,
